@@ -4,16 +4,16 @@ vague telemetry is **100% local**. Nothing is sent to any server. This page is t
 
 | Record | File | On by default | Turn it off |
 |---|---|---|---|
-| Memories | `~/.vague/memory.jsonl` | Yes, it is state, not telemetry | n/a |
-| Usage events | `~/.vague/events/YYYY-MM.jsonl` | Yes | `vague config-set telemetry off` |
+| Memories | `~/.vague/memory/ledger.jsonl` | Yes, it is state, not telemetry | n/a |
+| Activity | `~/.vague/activity/YYYY-MM.jsonl` | Yes | `vague config-set telemetry off` |
 | Debug log | `~/.vague/logs/vague.log` | No | Leave `VAGUE_LOG` unset |
 
 ---
 
 ## What Is Logged
 
-### memory.jsonl
-Written to `~/.vague/memory.jsonl` by `vague memory-log`. It is not telemetry: it holds what the model chose to remember. Each line is one memory with 8 fields: `ts`, `scope` (a project slug or `global`), `key`, `kind` (`learning`, `observation`, `note` or `doc`), `text`, `files`, `skill` and `status`. Lines are only appended. A reader keeps the latest line per `scope` and `key`.
+### memory/ledger.jsonl
+Written to `~/.vague/memory/ledger.jsonl` by `vague memory-log`. Agents read it. It is not telemetry: it holds what the model chose to remember. Each line is one memory with 8 fields: `ts`, `scope` (a project slug or `global`), `key`, `kind` (`learning`, `observation`, `note` or `doc`), `text`, `files`, `skill` and `status`. Lines are only appended. A reader keeps the latest line per `scope` and `key`.
 
 The four kinds share the ledger:
 
@@ -26,10 +26,10 @@ The four kinds share the ledger:
 
 The preamble prints at most 1,500 tokens of it, for this scope plus `global`, including the newest 5 `doc` pointers. Observations never load in the preamble. Only `/retro` reads them. It never leaves your machine.
 
-### events/YYYY-MM.jsonl
-Written to `~/.vague/events/YYYY-MM.jsonl` (one file per month, one JSON line per event). It records vague usage only: which skill started, which files Claude wrote while a skill ran, and which memories a `vague` command served or wrote.
+### activity/YYYY-MM.jsonl
+Written to `~/.vague/activity/YYYY-MM.jsonl` (one file per month, one JSON line per event). You read it through `vague ui`. Agents never read it for context. It records vague usage only: which skill started, which files Claude wrote while a skill ran, and which memories a `vague` command served or wrote.
 
-Skill starts and file writes come from `vague log-event`, which a Claude Code hook runs with the hook payload on stdin. No agent has to cooperate, so no model can skip the step. Context events come from `vague` itself. Capture is best-effort: a failed write is swallowed, and the command's output still prints.
+Skill starts and file writes come from `vague log-event`, which a Claude Code hook runs with the hook payload on stdin. No agent has to cooperate, so no model can skip the step. Memory events come from `vague` itself. Capture is best-effort: a failed write is swallowed, and the command's output still prints.
 
 `vague status` reads these events back: each project's path and last activity, plus git checks across all your projects. `/triage` runs it as its first step.
 
@@ -48,7 +48,7 @@ A file Claude wrote while `dev-ship` was the latest skill of the session:
 Two memories served by `vague memory-search`:
 
 ```json
-{"ts":"2026-11-11T11:38:02Z","session":"s1","event":"context_read","cwd":"/Users/me/repo-wt","repo":"me-repo","branch":"feat/x","root":"/Users/me/repo-wt","main_root":"/Users/me/repo","is_worktree":true,"runtime":".claude-personal","path":"memory.jsonl","command":"memory-search","ids":["me-repo/tests-need-docker","global/verify-subagent-claims"]}
+{"ts":"2026-11-11T11:38:02Z","session":"s1","event":"memory_read","cwd":"/Users/me/repo-wt","repo":"me-repo","branch":"feat/x","root":"/Users/me/repo-wt","main_root":"/Users/me/repo","is_worktree":true,"runtime":".claude-personal","path":"memory/ledger.jsonl","command":"memory-search","ids":["me-repo/tests-need-docker","global/verify-subagent-claims"]}
 ```
 
 Fields on every event:
@@ -57,7 +57,7 @@ Fields on every event:
 |---|---|
 | `ts` | UTC timestamp |
 | `session` | Claude Code session id |
-| `event` | `skill_start`, `file_write`, `context_read` or `context_write` |
+| `event` | `skill_start`, `file_write`, `memory_read` or `memory_write` |
 | `cwd` | Working directory of the call |
 | `repo` | Label from the `origin` URL, shared by all worktrees |
 | `branch` | Current branch, or `unknown` |
@@ -72,16 +72,16 @@ Fields that depend on the event:
 |---|---|---|
 | `skill_start` | Hook: PostToolUse on the Skill tool, or a prompt starting with `/name` | `skill`, `source` (`tool` or `slash`), `agent_id` when a subagent made the call |
 | `file_write` | Hook: PostToolUse on Write or Edit, only after a skill started in the same session | `skill` (the latest skill started in the session), `path` (absolute, symlink-resolved) |
-| `context_read` | `vague` itself, not a hook | `path`, `command`, optional `ids` |
-| `context_write` | `vague` itself, not a hook | `path`, `command`, optional `ids` |
+| `memory_read` | `vague` itself, not a hook | `path`, `command`, `ids` |
+| `memory_write` | `vague` itself, not a hook | `path`, `command`, `ids` |
 
 `root` is the checkout or worktree path and `main_root` is the main checkout, so a worktree event links to its repo by `main_root` while `root` tells the worktrees apart. Outside a repo, or on a bare repo, both paths are `cwd`. Git resolves symlinks in these paths, so they may differ from `cwd` (`/private/var` vs `/var` on macOS). Use `main_root` for identity, not `repo`.
 
-`context_read` and `context_write` record which state file a `vague` subcommand read or wrote: `memory.jsonl` or `config.env`. For the ledger, `path` is the constant relative name `memory.jsonl`. For other files, `path` is absolute and symlink-resolved. For memory, `ids` names the memories served or written. `command` is the subcommand name, for example `memory-log`. A reader links a skill to the context it pulled in and wrote back by joining on `session`.
+`memory_read` and `memory_write` record that a `vague` subcommand served memories from the ledger or wrote one to it. They are the only activity lines about memory. `path` is the constant relative name `memory/ledger.jsonl`. `ids` names the memories served or written, never their text. Reads and writes of `config.env` are not logged. Rows written before this rename say `context_read` or `context_write`, and `read_events()` renames them on read. `command` is the subcommand name, for example `memory-log`. A reader links a skill to the context it pulled in and wrote back by joining on `session`.
 
 `file_write` names the path Claude wrote with its Write or Edit tool, never the contents. A skill sends no end signal, so the last skill started in the session owns every later write. A write in a session with no skill start logs nothing. The hook reads only the current month file to find that skill, so a session that crosses a month boundary loses attribution.
 
-- **No hook needed for context events.** Do not add one.
+- **No hook needed for memory events.** Do not add one.
 - **Outside Claude Code the session is `unknown`.** The `session` value comes from `$CLAUDE_CODE_SESSION_ID`, which Claude Code sets for its Bash tool and which equals the hook payload's `session_id`. A command run in a plain terminal or by another agent still writes its line, with `session: "unknown"`, so the usage graph stays complete.
 - **`ids` names the memories.** The `memory-*` commands and the preamble add `ids`, a list of `scope/key` names of the memories served or written. Keys are names chosen by the model, never memory text or the memory's `files`.
 - **Reads of a missing file are skipped,** and the same file is logged once per command and kind. `vague status` logs no reads: it serves no memory text.
@@ -144,8 +144,8 @@ vague config-get telemetry         # check current value
 ```
 
 When `telemetry` is `"off"`:
-- `memory.jsonl` is still written, notes and doc pointers included (it is structural, not telemetry)
-- `vague log-event` writes nothing to `events/`
+- `memory/ledger.jsonl` is still written, notes and doc pointers included (it is structural, not telemetry)
+- `vague log-event` writes nothing to `activity/`
 - `vague log-event` still runs the skill check on bundled skill edits
 
 ---

@@ -13,7 +13,7 @@ from pathlib import Path
 import typer
 
 from vague.config import claude_dirs, profile_name_for
-from vague.paths import atomic_write
+from vague.paths import atomic_write, vague_home
 from vague.skill_rules import skill_trigger
 
 MARKER_START = "<!-- vague:start -->"
@@ -68,6 +68,13 @@ def resolve_runtimes(requested: str | None) -> list[Runtime]:
 
 def _get_assets_dir() -> Path:
     return Path(__file__).parent / "assets"
+
+
+def write_home_readme() -> Path:
+    """Write the map of $VAGUE_HOME, so a person browsing the folder sees what each store is for."""
+    path = vague_home() / "README.md"
+    atomic_write(path=path, text=(_get_assets_dir() / "templates" / "vague-home-README.md").read_text())
+    return path
 
 
 def _get_guidelines_file() -> Path:
@@ -367,6 +374,7 @@ def cmd_install(runtime: str | None = None) -> None:
         raise typer.Exit(0)
 
     total = sum(_install_to_runtime(runtime=target) for target in targets)
+    typer.echo(f"Wrote {write_home_readme()}", err=True)
     vague_path = shutil.which("vague")
     typer.echo(f"vague found at: {vague_path}" if vague_path else "Warning: 'vague' is not on $PATH.", err=True)
     typer.echo(f"\nInstalled {total} skill(s) across {len(targets)} runtime(s).", err=True)

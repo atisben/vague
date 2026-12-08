@@ -22,16 +22,18 @@ Then type `/triage` in Claude Code. It reads what is on your plate and routes yo
  └──────────────────┘                  └───────────────────────┘                 └──────────────────┘
           ▲                                                                               │
           │ the next session, any agent                         learns something durable  │
-          │                            ┌───────────────────────┐                          │
-          └────────────────────────────│ 4. vague memory-log   │◀─────────────────────────┘
-                                       │ ~/.vague/memory.jsonl │
-                                       └───────────────────────┘
+          │                            ┌──────────────────────────────┐                   │
+          └────────────────────────────│ 4. vague memory-log          │◀──────────────────┘
+                                       │ ~/.vague/memory/ledger.jsonl │
+                                       └──────────────────────────────┘
 ```
 
 1. Every skill starts with a preamble, a shell block that calls `vague context`.
 2. `vague context` prints the memories ranked for this project.
 3. The agent starts from what earlier sessions learned, instead of rediscovering it.
 4. The agent logs new facts with `vague memory-log`. `/retro` later curates the ledger.
+
+Memory is what agents **know**. A second store, `~/.vague/activity/`, records what agents **did**: skill starts, file writes, memory reads and writes. Only you read it, through `vague ui` and `vague status`. `vague install` writes the full map to `~/.vague/README.md`.
 
 Example: one session finds that tests only run inside Docker. It logs `tests-need-docker`. The next `/dev-ship` on that repo sees the fact in its preamble and runs the tests in Docker.
 

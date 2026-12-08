@@ -199,7 +199,8 @@ def test_brand_font_from_design_type_learning_is_not_flagged(tmp_path, vague_hom
 
 
 def test_brand_fonts_from_memory_never_raises(vague_home, monkeypatch):
-    (vague_home / "memory.jsonl").write_text("not json\n", encoding="utf-8")
+    (vague_home / "memory").mkdir()
+    (vague_home / "memory" / "ledger.jsonl").write_text("not json\n", encoding="utf-8")
     assert brand_fonts_from_memory(scope="acme-shop") == frozenset()
 
     def explode(**_kwargs):

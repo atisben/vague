@@ -1,4 +1,4 @@
-"""Cross-project status for `vague status`, derived from the events log and the memory ledger.
+"""Cross-project status for `vague status`, derived from the activity log and the memory ledger.
 
 A project is any `repo` that appears in an event, or any ledger scope except `global`.
 Its path is the latest non-empty `main_root`, so a project that moved shows where it lives now.

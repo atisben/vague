@@ -13,11 +13,11 @@ import typer
 
 from vague.config import ConfigModel, get_config, load_config, set_config_key
 from vague.design_rules import cmd_design_check
-from vague.events import begin_command, cmd_log_event, log_context_access
+from vague.events import begin_command, cmd_log_event, log_memory_access
 from vague.git import get_git_context, get_repo_slug, get_scope
 from vague.install import cmd_install, cmd_uninstall
 from vague.log import get_logger
-from vague.memory import changed_files, cmd_memory_log, cmd_memory_search, ledger_path, render_block
+from vague.memory import changed_files, cmd_memory_log, cmd_memory_search, render_block
 from vague.skill_rules import cmd_skill_check, cmd_skill_list
 from vague.status import cmd_status
 from vague.ui_server import cmd_ui
@@ -87,7 +87,7 @@ def _memory_lines(skill: str | None) -> list[str] | None:
         content = [line for line in block.text.splitlines() if line != _DELIMITER]
         # One call: notes and learnings share the ledger, and a second read of the same file is deduplicated.
         if block.ids or block.scratch_ids:
-            log_context_access(kind="read", path=ledger_path(), ids=[*block.scratch_ids, *block.ids])
+            log_memory_access(kind="read", ids=[*block.scratch_ids, *block.ids])
         return content
     except Exception as e:
         get_logger().warning("memory block failed: %s", e)

@@ -85,17 +85,29 @@ Ranking is deterministic: shared files with the uncommitted changes first, then 
 
 ```
 ~/.vague/
+├── README.md                 ← the map below, written by `vague install`
 ├── config.env                ← KEY=value: VAGUE_CLAUDE_DIRS, telemetry
-├── memory.jsonl              ← one ledger, all projects (append-only): learnings, observations, notes, doc pointers
-├── events/YYYY-MM.jsonl      ← skill starts, file writes, memory reads/writes with `ids`
+├── memory/ledger.jsonl       ← what agents know: one ledger, all projects (append-only): learnings, observations, notes, doc pointers
+├── activity/YYYY-MM.jsonl    ← what agents did: skill starts, file writes, memory_read/memory_write with `ids`
 ├── logs/vague.log            ← opt-in debug log (`VAGUE_LOG=debug`)
 ├── team/                     ← mgmt-* state
 └── interview/                ← iv-* state
 ```
 
-Documents never live here. A skill saves its document as an Obsidian vault note (or a file in the working directory, for a deck) and logs a `doc` pointer to it in `memory.jsonl`.
+The two stores have different readers:
 
-Every write to `memory.jsonl` and `events/` is one `os.write` on an `O_APPEND` file descriptor. No lock is taken. A torn last line is skipped with a warning.
+| Store | Read by | Written by |
+|---|---|---|
+| `memory/` | Agents, through the preamble and `vague memory-search` | `vague memory-log` |
+| `activity/` | The person, through `vague ui` and `vague status` | The `vague log-event` hook, and vague on each memory read or write |
+
+They cross in one direction only. A memory command appends a `memory_read` or `memory_write` line to activity, with `scope/key` names and never text. Nothing feeds activity back into an agent's context. The one exception is the `vague status` table, which `/triage` prints. Access to `config.env` is not logged.
+
+`vague/paths.py` moves the layout used before this split (`memory.jsonl`, `events/`) on first use. `read_events()` renames old `context_read`/`context_write` rows and drops the ones that named `config.env`, so readers only see the new names.
+
+Documents never live here. A skill saves its document as an Obsidian vault note (or a file in the working directory, for a deck) and logs a `doc` pointer to it in `memory/ledger.jsonl`.
+
+Every write to `memory/ledger.jsonl` and `activity/` is one `os.write` on an `O_APPEND` file descriptor. No lock is taken. A torn last line is skipped with a warning.
 
 ### Project Scope
 
@@ -116,16 +128,16 @@ Every skill follows this pattern:
 
 ```
 0. hook: vague log-event
-   └── appends a skill_start event to ~/.vague/events/YYYY-MM.jsonl
+   └── appends a skill_start event to ~/.vague/activity/YYYY-MM.jsonl
 
 1. eval "$(vague context --shell --skill {name})"
    └── sets SLUG/BRANCH/TELEMETRY
-   └── prints the MEMORY block, logs a context_read event with the served ids
+   └── prints the MEMORY block, logs a memory_read event with the served ids
 
 2. [skill does its work — reads files, writes code, asks questions]
 
 3. vague memory-log <key> "<text>" --files <paths> --skill {name}   (when a fact is worth keeping)
-   └── appends one line to ~/.vague/memory.jsonl, logs context_write with the id
+   └── appends one line to ~/.vague/memory/ledger.jsonl, logs memory_write with the id
 ```
 
 Step 0 is **mechanical telemetry**: a Claude Code hook records each skill start, so no agent can skip it. Step 3 stays discretionary. The Memory section of `guidelines.md` tells the agent when to use it.
@@ -141,7 +153,7 @@ runs as Step 0.
 
 ## Data Model
 
-`memory.jsonl` holds one record type, `Memory`, with 8 fields:
+`memory/ledger.jsonl` holds one record type, `Memory`, with 8 fields:
 
 ```json
 {"ts":"2026-10-05T14:01:29Z","scope":"acme-api","key":"tests-need-docker","kind":"learning","text":"Tests and mypy run only inside the train container; the host .venv has no pytest.","files":["Taskfile.yml"],"skill":"dev-ship","status":"active"}
@@ -203,7 +215,7 @@ Day 1 — Claude Code — /dev-investigate on acme-api
   memory-log  → vague memory-log order-lineitems-n-plus-one \
                   "Order.line_items is never eager-loaded. Fix: includes(:line_items)." \
                   --files app/models/order.rb --skill dev-investigate
-              → memory.jsonl +1 line, events +1 context_write (ids: acme-api/order-lineitems-n-plus-one)
+              → memory/ledger.jsonl +1 line, activity +1 memory_write (ids: acme-api/order-lineitems-n-plus-one)
 
 ──────────────────────────────── Day 3 — another Claude profile — /dev-ship
   preamble    → git diff touches app/models/order.rb, so the memory ranks first:

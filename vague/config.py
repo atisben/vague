@@ -46,18 +46,12 @@ def load_config() -> dict[str, str]:
 
 def get_config() -> ConfigModel:
     """The typed settings, with defaults for every key the file leaves out."""
-    # Imported here: the event log reads load_config to check telemetry.
-    from vague.events import log_context_access
-
-    log_context_access(kind="read", path=config_path())
     data = load_config()
     return ConfigModel(**{k: v for k, v in data.items() if k in ConfigModel.model_fields})
 
 
 def set_config_key(key: str, value: str) -> None:
     """Set one key in config.env, keeping every other line, comments included."""
-    from vague.events import log_context_access
-
     path = config_path()
     try:
         lines = path.read_text().splitlines()
@@ -68,7 +62,6 @@ def set_config_key(key: str, value: str) -> None:
     if entry not in replaced:
         replaced.append(entry)
     atomic_write(path=path, text="\n".join(replaced) + "\n")
-    log_context_access(kind="write", path=path)
 
 
 def _setting(key: str) -> str | None:

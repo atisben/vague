@@ -1,4 +1,4 @@
-"""Append-only JSON-lines files: the memory ledger and the monthly event logs."""
+"""Append-only JSON-lines files: the memory ledger and the monthly activity logs."""
 
 from __future__ import annotations
 

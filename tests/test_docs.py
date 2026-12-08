@@ -179,3 +179,24 @@ def test_dev_review_never_edits_files():
     frontmatter = read_md(path=SKILLS_DIR / "dev-review" / "SKILL.md")
     assert {"Write", "Edit", "NotebookEdit"}.isdisjoint(frontmatter["allowed-tools"])
     assert "Agent" in frontmatter["allowed-tools"]
+
+
+OLD_STATE_NAMES = re.compile(r"memory\.jsonl|\bevents/|context_read|context_write")
+# The two lines that explain the migration have to name the old layout: (file, a phrase on that line).
+MIGRATION_NOTES = {
+    ("docs/architecture.md", "moves the layout used before this split"),
+    ("docs/telemetry.md", "Rows written before this rename"),
+}
+
+
+def test_shipped_text_uses_the_memory_and_activity_layout():
+    """`memory/ledger.jsonl` and `activity/` replaced `memory.jsonl` and `events/`. Old names confuse a reader."""
+    texts = [REPO_ROOT / "README.md", *sorted((REPO_ROOT / "docs").glob("*.*")),
+             *sorted((SKILLS_DIR.parent).rglob("*.md")), SKILLS_DIR.parent / "ui" / "index.html"]
+    def explains_migration(path: Path, line: str) -> bool:
+        return any(str(path.relative_to(REPO_ROOT)) == f and phrase in line for f, phrase in MIGRATION_NOTES)
+
+    stale = [f"{p.relative_to(REPO_ROOT)}:{n}" for p in texts if p.suffix in (".md", ".html")
+             for n, line in enumerate(p.read_text(encoding="utf-8").splitlines(), start=1)
+             if OLD_STATE_NAMES.search(line) and not explains_migration(path=p, line=line)]
+    assert stale == []

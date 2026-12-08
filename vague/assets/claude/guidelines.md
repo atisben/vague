@@ -253,7 +253,7 @@ A change is done only when all four conditions hold:
 
 ## Memory
 
-vague keeps one memory ledger for every project, `~/.vague/memory.jsonl`. Each line has one of four kinds:
+vague keeps one memory ledger for every project, `~/.vague/memory/ledger.jsonl`. Agents read it. Each line has one of four kinds:
 
 | Kind | What it holds | Lifetime |
 |---|---|---|
@@ -281,5 +281,6 @@ Follow these rules for every memory:
 - Put the branch or date in a doc key, such as `eng-plan-<branch>` or `diagram-<name>`. A newer document then replaces the older pointer.
 - Keep a document in the vault or the repo, never under `~/.vague/`. The ledger holds only the pointer.
 - Never switch a key between `note` and another kind. A `learning` may become a `doc`.
-- Never edit `~/.vague/memory.jsonl` directly.
+- Never edit `~/.vague/memory/ledger.jsonl` directly.
+- Never read `~/.vague/activity/` for context. It records what agents did, for the user to review in `vague ui`.
 - Report only files a vague skill wrote. No hook logs ordinary Write or Edit calls, by design. The usage graph shows a file only when a skill reports it, and flags files under `~/Obsidian` so the user can see every vault write.

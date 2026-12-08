@@ -13,11 +13,12 @@ def _event(**over):
 
 
 def _read(ts, ids, command="context", **over):
-    return _event(ts=ts, event="context_read", skill=None, command=command, path="memory.jsonl", ids=ids, **over)
+    return _event(ts=ts, event="memory_read", skill=None, command=command, path="memory/ledger.jsonl", ids=ids, **over)
 
 
 def _wrote(ts, ids, **over):
-    return _event(ts=ts, event="context_write", skill=None, command="memory-log", path="memory.jsonl", ids=ids, **over)
+    return _event(ts=ts, event="memory_write", skill=None, command="memory-log", path="memory/ledger.jsonl", ids=ids,
+                  **over)
 
 
 def _memory(key, **over):
@@ -71,7 +72,7 @@ def test_a_memory_served_twice_in_one_run_is_listed_once_with_a_count():
     assert run["served"] == [{"id": "me-repo/a", "count": 2}]
 
 
-def test_context_read_before_any_skill_becomes_a_run_without_a_skill():
+def test_memory_read_before_any_skill_becomes_a_run_without_a_skill():
     events = [_read("2026-11-11T09:00:00Z", ["me-repo/a"]), _event()]
 
     runs = agent_runs(events=events, memories=[])["runs"]
@@ -85,7 +86,7 @@ def test_steps_keep_the_order_and_the_command_of_each_event():
     (run,) = agent_runs(events=events, memories=[])["runs"]
 
     assert [(s["event"], s["command"], s["ids"]) for s in run["steps"]] == [
-        ("context_read", "context", ["me-repo/a"]), ("context_write", "memory-log", ["me-repo/c"]),
+        ("memory_read", "context", ["me-repo/a"]), ("memory_write", "memory-log", ["me-repo/c"]),
     ]
 
 
