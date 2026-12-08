@@ -1,4 +1,4 @@
-"""Agent runs: the event log cut into one run per skill start, with the context each run read and wrote.
+"""Agent runs: the activity log cut into one run per skill start, with the memories each run read and wrote.
 
     session s1: skill_start ─ memory_read ─ memory_write ─ file_write ─ skill_start ─ ...
                 └──────────────── run 1 ────────────────────────────────┘ └── run 2 ──
@@ -16,7 +16,7 @@ from datetime import datetime
 from pathlib import PurePosixPath
 from typing import Any
 
-from vague.events import event_ts
+from vague.events import MEMORY_READ, MEMORY_WRITE, event_ts
 from vague.graph import locate
 
 _AREA_ORDER = {"vault": 0, "repo": 1, "external": 2}
@@ -56,10 +56,10 @@ def _fill(run: dict[str, Any], rows: list[tuple[datetime, dict]], vault_root: st
     for moment, row in rows:
         run["end"] = max(run["end"], moment.isoformat())
         kind, ids = row["event"], [i for i in row.get("ids") or [] if isinstance(i, str)]
-        if kind == "memory_read":
+        if kind == MEMORY_READ:
             for memory_id in ids:
                 run["served"][memory_id] = run["served"].get(memory_id, 0) + 1
-        elif kind == "memory_write":
+        elif kind == MEMORY_WRITE:
             for memory_id in ids:
                 run["created"].setdefault(memory_id, 0)
         elif kind == "file_write" and row.get("path"):
@@ -86,7 +86,7 @@ def _provenance(timed: list[tuple[dict[str, Any], list[tuple[datetime, dict]]]])
     reads: dict[str, list[tuple[datetime, str]]] = defaultdict(list)
     for run, rows in timed:
         for moment, row in rows:
-            target = {"memory_write": writes, "memory_read": reads}.get(row["event"])
+            target = {MEMORY_WRITE: writes, MEMORY_READ: reads}.get(row["event"])
             if target is None:
                 continue
             for memory_id in row.get("ids") or []:
@@ -95,7 +95,7 @@ def _provenance(timed: list[tuple[dict[str, Any], list[tuple[datetime, dict]]]])
     for run, rows in timed:
         first_read = {}
         for moment, row in rows:
-            if row["event"] == "memory_read":
+            if row["event"] == MEMORY_READ:
                 for memory_id in row.get("ids") or []:
                     first_read.setdefault(memory_id, moment)
         sources = {}

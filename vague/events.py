@@ -1,9 +1,9 @@
-"""Append-only event log of vague usage.
+"""The activity log: what agents did, for the person to review in `vague ui` and `vague status`.
 
-One JSON line per event in $VAGUE_HOME/events/YYYY-MM.jsonl. Only facts about
-vague usage are recorded: which skill started, which file a Write or Edit
-touched after a skill started in the session, and which vague state file a
-vague command read or wrote. Deriving which context belonged to which skill is
+One JSON line per event in $VAGUE_HOME/activity/YYYY-MM.jsonl. Agents never read it for context.
+Only facts about vague usage are recorded: which skill started, which file a Write or Edit
+touched after a skill started in the session, and which memories a vague command served
+or wrote. Deriving which context belonged to which skill is
 the reader's job, by ordering events per session.
 
 Privacy: the hook logs the path of a file written during a skill, and nothing
@@ -30,7 +30,7 @@ from vague.config import get_config, load_config
 from vague.git import GitContext, get_git_context, get_repo_slug
 from vague.hooks import edited_file
 from vague.log import get_logger
-from vague.paths import activity_dir, ledger_path
+from vague.paths import LEDGER, activity_dir, ledger_path
 
 _SLASH_RE = re.compile(r"^/([a-z0-9][a-z0-9:_-]*)")
 
@@ -43,10 +43,15 @@ def _normalize_path(path: str, cwd: str) -> str:
     return os.path.realpath(os.path.join(cwd, path) if cwd else path)
 
 
+EventName = Literal["skill_start", "file_write", "memory_read", "memory_write"]
+MEMORY_READ: EventName = "memory_read"
+MEMORY_WRITE: EventName = "memory_write"
+
+
 class Event(BaseModel):
     ts: datetime
     session: str
-    event: Literal["skill_start", "file_write", "memory_read", "memory_write"]
+    event: EventName
     cwd: str
     repo: str
     branch: str
@@ -187,10 +192,6 @@ def _git_for_cwd() -> tuple[GitContext, str]:
     return _git_cache
 
 
-# How a memory event names the ledger: relative to $VAGUE_HOME, so the event names the store, not the machine.
-LEDGER_NAME = "memory/ledger.jsonl"
-
-
 def log_memory_access(kind: Literal["read", "write"], ids: list[str], command: str | None = None) -> None:
     """Record that a vague command read or wrote the memory ledger. Never raises, never prints.
 
@@ -214,7 +215,7 @@ def log_memory_access(kind: Literal["read", "write"], ids: list[str], command: s
         append_event(Event(
             ts=datetime.now(UTC),
             session=session,
-            event=f"memory_{kind}",
+            event=MEMORY_READ if kind == "read" else MEMORY_WRITE,
             cwd=os.getcwd(),
             repo=repo,
             branch=git.branch,
@@ -222,7 +223,7 @@ def log_memory_access(kind: Literal["read", "write"], ids: list[str], command: s
             main_root=str(git.main_root),
             is_worktree=git.is_worktree,
             runtime=_runtime(),
-            path=LEDGER_NAME,
+            path=LEDGER,
             command=command,
             ids=ids,
         ))
@@ -232,11 +233,12 @@ def log_memory_access(kind: Literal["read", "write"], ids: list[str], command: s
 
 def read_events() -> list[dict]:
     """Every parseable event row across the monthly files, oldest file first, in today's vocabulary."""
-    rows = (_current_name(row=row) for path in sorted(activity_dir().glob("*.jsonl")) for row in jsonl.read(path=path))
+    months = sorted(activity_dir().glob("*.jsonl"))
+    rows = (_upgrade_legacy_row(row=row) for path in months for row in jsonl.read(path=path))
     return [row for row in rows if row is not None]
 
 
-def _current_name(row: dict) -> dict | None:
+def _upgrade_legacy_row(row: dict) -> dict | None:
     """Rename a row logged before the memory/activity split, so no reader needs to know the old names.
 
     `context_*` rows named either the memory ledger (any older ledger file included) or config.env.
@@ -247,8 +249,8 @@ def _current_name(row: dict) -> dict | None:
     path = str(row.get("path") or "")
     if os.path.basename(path) == "config.env":
         return None
-    kind = row["event"].removeprefix("context_")
-    return {**row, "event": f"memory_{kind}", "path": LEDGER_NAME if path == "memory.jsonl" else path}
+    event = MEMORY_READ if row["event"] == "context_read" else MEMORY_WRITE
+    return {**row, "event": event, "path": LEDGER if path == "memory.jsonl" else path}
 
 
 def event_ts(value: object) -> datetime | None:

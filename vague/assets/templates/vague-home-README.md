@@ -1,6 +1,6 @@
 # ~/.vague
 
-`vague install` writes this file. Edits are overwritten on the next install.
+`vague install` writes this file. The next install overwrites your edits.
 
 This folder holds two stores. Each one has its own reader:
 

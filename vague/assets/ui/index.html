@@ -207,6 +207,9 @@
   .cols { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(220px, .8fr) minmax(0, 1fr); gap: var(--s5); align-items: start; max-width: 1180px; }
   .col h3 { display: flex; align-items: baseline; gap: var(--s2); margin: 0 0 var(--s3); padding-bottom: var(--s2); border-bottom: 1px solid var(--line); font: 600 15px/1.3 var(--serif); }
   .col h3 .sub { font: 400 12px var(--sans); color: var(--muted); font-variant-numeric: tabular-nums; }
+  .src { margin: calc(-1 * var(--s2)) 0 var(--s3); font: 400 11px/1.45 var(--sans); color: var(--muted); }
+  .src code { font: 400 11px var(--mono); }
+  #graph-pane > .src { margin: 0 6px var(--s4); }
   .col h4 { display: flex; align-items: center; gap: 6px; margin: var(--s4) 0 var(--s2); font: 600 12px var(--sans); color: var(--muted); }
   .col h4:first-of-type { margin-top: 0; }
   .col .empty-note { padding: 0; }
@@ -433,6 +436,7 @@
     <div id="runlist" aria-labelledby="h-runs"></div>
   </div>
   <div id="graph-pane">
+  <p class="src">Branches, files and skills from <code>activity/</code>. Memories from <code>memory/</code>.</p>
   <section aria-labelledby="h-vault">
     <h2 id="h-vault" tabindex="-1">Written to Obsidian <span class="sub" id="vault-total"></span></h2>
     <div id="vault"></div>
@@ -965,6 +969,12 @@ const tipText = (n) => ({
 }[n.type]);
 
 // ── building blocks ──────────────────────────────────────────────────
+// Names the store a column's data comes from, so the two stores never blur in the reader's head.
+function src(...stores) {
+  const parts = stores.flatMap(([what, dir], i) => [i ? ". " : "", `${what} from `, el("code", { textContent: dir })]);
+  return el("p", { className: "src" }, ...parts, ".");
+}
+
 function el(tag, props = {}, ...kids) {
   const e = Object.assign(document.createElement(tag), props);
   for (const k of kids.flat()) if (k != null) e.append(k.nodeType ? k : document.createTextNode(k));
@@ -1483,6 +1493,7 @@ function spine(run) {
   });
   return [
     el("h3", {}, "What it did", el("span", { className: "sub", textContent: `${timeOf(run.start)} to ${timeOf(run.end)}` })),
+    src(["Steps", "activity/"]),
     items.length ? el("ol", {}, el("li", {}, el("div", { className: "step" }, el("time", { dateTime: run.start, textContent: timeOf(run.start) }), el("span", { className: "pip" }),
       el("span", { className: "what" }, run.skill ? "Started " : "Session activity", run.skill ? el("code", { textContent: "/" + run.skill }) : null))), ...items)
       : el("p", { className: "meta empty-note", textContent: "This run read and wrote nothing vague can see." }),
@@ -1533,9 +1544,11 @@ function renderSheet(run, list) {
 
   const servedCol = el("section", { className: "col", "aria-label": "Served to it" },
     el("h3", {}, "Served to it", el("span", { className: "sub", textContent: run.served.length ? `${run.served.length} ${plural(run.served.length, "memory", "memories")}` : "" })),
+    src(["Keys", "activity/"], ["Text", "memory/"]),
     ...(run.served.length ? byKind(run.served, "served") : [el("p", { className: "meta empty-note", textContent: "Nothing from the memory was served to this run." })]));
   const createdCol = el("section", { className: "col", "aria-label": "Created by it" },
     el("h3", {}, "Created by it", el("span", { className: "sub", textContent: run.created.length ? `${run.created.length} ${plural(run.created.length, "memory", "memories")}` : "" })),
+    src(["Keys and files", "activity/"], ["Text", "memory/"]),
     ...(run.created.length ? byKind(run.created, "created") : [el("p", { className: "meta empty-note", textContent: "It logged no memory." })]),
     run.files.length ? el("h4", {}, glyph("file"), `Files written · ${run.files.length}`) : null,
     ...run.files.map((f) => fileRow(f, true)));
@@ -1546,8 +1559,10 @@ function renderSheet(run, list) {
   else {
     const filesCol = el("section", { className: "col", "aria-label": "Files it wrote" },
       el("h3", {}, "Files it wrote", el("span", { className: "sub", textContent: run.files.length ? String(run.files.length) : "" })),
+      src(["Paths", "activity/"]),
       ...(run.files.length ? filesByArea(run.files) : [el("p", { className: "meta empty-note", textContent: "This run wrote no file." })]));
     const memCol = el("section", { className: "col", "aria-label": "Its memory" }, el("h3", {}, "Its memory"),
+      src(["Keys", "activity/"], ["Text", "memory/"]),
       run.served.length ? el("details", { className: "more-mem" }, el("summary", { textContent: `Served ${run.served.length} ${plural(run.served.length, "memory", "memories")}` }), ...byKind(run.served, "served"))
         : el("p", { className: "meta empty-note", textContent: "No memory was served to it." }),
       run.created.length ? el("details", { className: "more-mem", open: true }, el("summary", { textContent: `Logged ${run.created.length} ${plural(run.created.length, "memory", "memories")}` }), ...byKind(run.created, "created"))

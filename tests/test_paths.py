@@ -110,3 +110,22 @@ def test_migrate_layout_leaves_other_files_in_events_dir(vague_home):
     (vague_home / "events" / "notes.txt").write_text("not a month file")
     migrate_layout()
     assert (vague_home / "events" / "notes.txt").exists()
+
+
+def test_path_getters_migrate_once_per_home(vague_home):
+    ledger_path()
+    # A file the old layout names, appearing later in the same process, is left for the next process to move.
+    (vague_home / "memory.jsonl").write_text(_jsonl({"ts": "2026-11-01T00:00:00Z", "key": "late"}))
+    ledger_path()
+    activity_dir()
+    assert (vague_home / "memory.jsonl").exists()
+
+
+def test_path_getters_migrate_a_new_home(vague_home, tmp_path, monkeypatch):
+    ledger_path()
+    other = tmp_path / "other-home"
+    other.mkdir()
+    (other / "memory.jsonl").write_text(_jsonl({"ts": "2026-11-01T00:00:00Z", "key": "a"}))
+    monkeypatch.setenv("VAGUE_HOME", str(other))
+    assert ledger_path().exists()
+    assert not (other / "memory.jsonl").exists()

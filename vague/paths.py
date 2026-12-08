@@ -13,9 +13,14 @@ import os
 from datetime import UTC, datetime
 from pathlib import Path
 
+# Paths relative to $VAGUE_HOME. Events name the ledger by LEDGER, so an event never holds a machine path.
+LEDGER = "memory/ledger.jsonl"
+ACTIVITY = "activity"
 # The layout before the memory/activity split, moved by migrate_layout().
 _OLD_LEDGER = "memory.jsonl"
 _OLD_ACTIVITY = "events"
+# The homes already migrated by this process. A getter runs on every read and write, so it moves files only once.
+_migrated: set[Path] = set()
 
 
 def vague_home() -> Path:
@@ -25,14 +30,20 @@ def vague_home() -> Path:
 
 def ledger_path() -> Path:
     """The memory ledger. Moves the old layout first, so no reader or writer sees a half-migrated home."""
-    migrate_layout()
-    return vague_home() / "memory" / "ledger.jsonl"
+    return _migrated_home() / LEDGER
 
 
 def activity_dir() -> Path:
     """The folder of monthly activity logs. Moves the old layout first, like ledger_path()."""
-    migrate_layout()
-    return vague_home() / "activity"
+    return _migrated_home() / ACTIVITY
+
+
+def _migrated_home() -> Path:
+    home = vague_home()
+    if home not in _migrated:
+        migrate_layout()
+        _migrated.add(home)
+    return home
 
 
 def atomic_write(path: Path, text: str) -> None:
@@ -51,11 +62,11 @@ def migrate_layout() -> None:
     """
     home = vague_home()
     try:
-        _move(old=home / _OLD_LEDGER, new=home / "memory" / "ledger.jsonl")
+        _move(old=home / _OLD_LEDGER, new=home / LEDGER)
         old_dir = home / _OLD_ACTIVITY
         if old_dir.is_dir():
             for month in sorted(old_dir.glob("*.jsonl")):
-                _move(old=month, new=home / "activity" / month.name)
+                _move(old=month, new=home / ACTIVITY / month.name)
             if not any(old_dir.iterdir()):
                 old_dir.rmdir()
     except OSError as e:
@@ -71,7 +82,7 @@ def _move(old: Path, new: Path) -> None:
     new.parent.mkdir(parents=True, exist_ok=True)
     if not new.exists():
         try:
-            os.rename(old, new)
+            os.rename(src=old, dst=new)
             return
         except FileNotFoundError:
             # Another vague process moved it first.
