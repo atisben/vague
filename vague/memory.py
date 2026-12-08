@@ -1,4 +1,4 @@
-"""Global memory ledger in $VAGUE_HOME/memory.jsonl, folded per (scope, key).
+"""Global memory ledger in $VAGUE_HOME/memory/ledger.jsonl, folded per (scope, key).
 
 Four kinds share the one file:
 
@@ -24,10 +24,10 @@ from pydantic import BaseModel, ValidationError, field_validator
 
 from vague import git as git_cli
 from vague import jsonl
-from vague.events import log_context_access
+from vague.events import log_memory_access
 from vague.git import get_git_context, get_scope
 from vague.log import get_logger
-from vague.paths import vague_home
+from vague.paths import ledger_path
 
 Kind = Literal["learning", "observation", "note", "doc"]
 Status = Literal["active", "forgotten", "actioned", "declined"]
@@ -69,10 +69,6 @@ class Block(NamedTuple):
     text: str
     ids: list[str]
     scratch_ids: list[str]
-
-
-def ledger_path() -> Path:
-    return vague_home() / "memory.jsonl"
 
 
 def one_line(text: str | None) -> str:
@@ -323,7 +319,7 @@ def cmd_memory_log(key: str, text: str | None, files: list[str] | None, use_glob
         append_memory(memory=memory)
     except ValueError as e:
         _fail(str(e))
-    log_context_access(kind="write", path=path, ids=[memory.id])
+    log_memory_access(kind="write", ids=[memory.id])
     typer.echo(f"OK {memory.id}")
 
 
@@ -355,4 +351,4 @@ def cmd_memory_search(words: list[str], scope: str | None, kind: str | None, scr
     for m in hits:
         files = f"  (files: {', '.join(m.files)})" if m.files else ""
         typer.echo(f"{m.id}{f'  [{m.skill}]' if m.skill else ''}  {one_line(text=m.text)}{files}")
-    log_context_access(kind="read", path=ledger_path(), ids=[m.id for m in hits])
+    log_memory_access(kind="read", ids=[m.id for m in hits])

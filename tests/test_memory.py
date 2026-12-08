@@ -285,12 +285,12 @@ def in_session(monkeypatch):
 
 
 def _ledger(vague_home: Path) -> list[dict]:
-    path = vague_home / "memory.jsonl"
+    path = vague_home / "memory" / "ledger.jsonl"
     return [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
 
 
 def _events(vague_home: Path) -> list[dict]:
-    events_dir = vague_home / "events"
+    events_dir = vague_home / "activity"
     files = sorted(events_dir.glob("*.jsonl")) if events_dir.is_dir() else []
     return [json.loads(line) for f in files for line in f.read_text().splitlines()]
 
@@ -323,7 +323,7 @@ def test_memory_log_in_home_without_global_exits_1_and_writes_nothing(vague_home
     result = _log("k", "text")
     assert result.exit_code == 1
     assert "--global" in result.stderr
-    assert not (vague_home / "memory.jsonl").exists()
+    assert not (vague_home / "memory" / "ledger.jsonl").exists()
     assert _log("k", "text", "--global").exit_code == 0
 
 
@@ -336,14 +336,14 @@ def test_memory_log_about_writes_global_observation(vague_home, repo):
 def test_memory_log_without_text_or_status_errors(vague_home, repo):
     result = _log("k")
     assert result.exit_code == 1
-    assert not (vague_home / "memory.jsonl").exists()
+    assert not (vague_home / "memory" / "ledger.jsonl").exists()
 
 
 def test_memory_log_text_over_600_chars_errors(vague_home, repo):
     result = _log("k", "x" * 601)
     assert result.exit_code == 1
     assert "600" in result.stderr
-    assert not (vague_home / "memory.jsonl").exists()
+    assert not (vague_home / "memory" / "ledger.jsonl").exists()
 
 
 def test_memory_log_bad_status_errors(vague_home, repo):
@@ -383,7 +383,7 @@ def test_memory_log_status_only_prefers_current_scope_over_global(vague_home, re
 
 def test_memory_log_status_only_for_unknown_key_errors(vague_home, repo):
     assert _log("never-logged", "--status", "forgotten").exit_code == 1
-    assert not (vague_home / "memory.jsonl").exists()
+    assert not (vague_home / "memory" / "ledger.jsonl").exists()
 
 
 def test_scratch_flag_writes_a_note(vague_home, repo):
@@ -398,7 +398,7 @@ def test_doc_flag_requires_files(vague_home, repo):
     result = _log("eng-plan-main", "Eng plan for main.", "--doc")
     assert result.exit_code == 1
     assert "--doc" in result.stderr and "--files" in result.stderr
-    assert not (vague_home / "memory.jsonl").exists()
+    assert not (vague_home / "memory" / "ledger.jsonl").exists()
 
 
 def test_doc_flag_writes_a_doc_with_its_deliverable(vague_home, repo, tmp_path):
@@ -455,7 +455,7 @@ def test_memory_search_ands_words_and_logs_served_ids(vague_home, repo, in_sessi
     assert result.exit_code == 0
     assert result.stdout.splitlines() == ["o-r/tests-need-docker  Run task tests in docker.  (files: Taskfile.yml)"]
     (read,) = [e for e in _events(vague_home) if e["command"] == "memory-search"]
-    assert read["event"] == "context_read"
+    assert read["event"] == "memory_read"
     assert read["ids"] == ["o-r/tests-need-docker"]
 
 
@@ -545,12 +545,12 @@ def test_memory_search_scope_all_scratch_spans_every_scope(vague_home, repo):
     assert _search("--scratch", "--scope", "elsewhere") == ["elsewhere/theirs  needle"]
 
 
-def test_memory_log_logs_context_write_with_id(vague_home, repo, in_session):
+def test_memory_log_logs_memory_write_with_id(vague_home, repo, in_session):
     _log("k", "text")
     (write,) = [e for e in _events(vague_home) if e["command"] == "memory-log"]
-    assert write["event"] == "context_write"
+    assert write["event"] == "memory_write"
     assert write["ids"] == ["o-r/k"]
-    assert write["path"] == "memory.jsonl"
+    assert write["path"] == "memory/ledger.jsonl"
 
 
 def test_events_outside_claude_code_use_unknown_session(vague_home, repo):
@@ -565,19 +565,19 @@ def test_telemetry_off_writes_memory_but_no_events(vague_home, repo, in_session)
     runner.invoke(app, ["memory-search", "text"])
     runner.invoke(app, ["context", "--shell", "--skill", "x"])
     assert len(_ledger(vague_home)) == 1
-    assert not (vague_home / "events").exists()
+    assert not (vague_home / "activity").exists()
 
 
-def test_context_read_events_carry_ids_never_text_or_files(vague_home, repo, in_session):
+def test_memory_read_events_carry_ids_never_text_or_files(vague_home, repo, in_session):
     _log("k", "TOPSECRETTEXT", "--files", "src/secret_module.py")
     _log("note", "SCRATCHSECRET", "--scratch")
     result = runner.invoke(app, ["context", "--shell", "--skill", "dev-ship"])
     assert "TOPSECRETTEXT" in result.stdout
-    reads = [e for e in _events(vague_home) if e["command"] == "context" and e["event"] == "context_read"]
+    reads = [e for e in _events(vague_home) if e["command"] == "context" and e["event"] == "memory_read"]
     by_file = {e["path"]: e["ids"] for e in reads}
-    assert by_file == {"memory.jsonl": ["o-r/note", "o-r/k"]}
-    raw = (vague_home / "events").read_text() if (vague_home / "events").is_file() else "".join(
-        f.read_text() for f in (vague_home / "events").glob("*.jsonl"))
+    assert by_file == {"memory/ledger.jsonl": ["o-r/note", "o-r/k"]}
+    raw = (vague_home / "activity").read_text() if (vague_home / "activity").is_file() else "".join(
+        f.read_text() for f in (vague_home / "activity").glob("*.jsonl"))
     for secret in ("TOPSECRETTEXT", "SCRATCHSECRET", "secret_module"):
         assert secret not in raw
 
@@ -605,7 +605,7 @@ def test_eval_preamble_in_real_shell_sets_vars_and_prints_block(vague_home, repo
 
 
 def test_ledger_path_respects_vague_home(vague_home):
-    assert ledger_path() == vague_home / "memory.jsonl"
+    assert ledger_path() == vague_home / "memory" / "ledger.jsonl"
 
 
 def _files(vague_home: Path) -> list[str]:

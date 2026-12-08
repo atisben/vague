@@ -220,6 +220,17 @@ class TestCmdInstall:
         assert result.exit_code == 0
         assert (skills_dir / "my-skill").is_dir() and foreign.is_symlink()
 
+    def test_install_writes_a_map_of_the_state_folder(self, profile, vague_home):
+        result = runner.invoke(app, ["install", "--runtime", "claude"], input="y\n")
+        assert result.exit_code == 0, result.output
+        readme = (vague_home / "README.md").read_text()
+        for name in ("memory/ledger.jsonl", "activity/YYYY-MM.jsonl", "memory_read", "memory_write", "vague ui"):
+            assert name in readme
+
+    def test_install_aborted_writes_no_map(self, profile, vague_home):
+        runner.invoke(app, ["install", "--runtime", "claude"], input="n\n")
+        assert not (vague_home / "README.md").exists()
+
     def test_install_unknown_runtime(self, profile):
         result = runner.invoke(app, ["install", "--runtime", "cursor"])
         assert result.exit_code != 0

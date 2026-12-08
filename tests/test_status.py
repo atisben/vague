@@ -51,7 +51,7 @@ def _rows():
 def test_status_rows_live_stale_and_unknown_from_events(vague_home, git_repo):
     _event(vague_home, repo="repo", ts="2026-10-01T10:00:00+00:00", main_root=str(git_repo), skill="dev-ship")
     _event(vague_home, repo="gone-project", ts="2026-09-01T10:00:00+00:00", main_root="/nonexistent/repo")
-    _event(vague_home, repo="pathless", ts="2026-08-01T10:00:00+00:00", event="context_read")
+    _event(vague_home, repo="pathless", ts="2026-08-01T10:00:00+00:00", event="memory_read")
 
     rows = _rows()
     assert rows["repo"]["path_state"] == "live"
@@ -69,7 +69,7 @@ def test_status_uses_latest_event_for_path_and_activity(vague_home, tmp_path):
     new.mkdir()
     _event(vague_home, repo="moved", ts="2026-09-01T10:00:00+00:00", main_root=str(old), skill="plan-eng")
     _event(vague_home, repo="moved", ts="2026-11-02T10:00:00+00:00", main_root=str(new), skill="dev-develop")
-    _event(vague_home, repo="moved", ts="2026-11-03T10:00:00+00:00", event="context_read")
+    _event(vague_home, repo="moved", ts="2026-11-03T10:00:00+00:00", event="memory_read")
 
     row = _rows()["moved"]
     assert row["path"] == str(new)

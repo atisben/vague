@@ -17,12 +17,13 @@ def server(vague_home, monkeypatch, tmp_path):
     repo = tmp_path / "repo"
     (repo / "src").mkdir(parents=True)
     (repo / "src" / "a.py").write_text("x = 1\n")
-    (vague_home / "memory.jsonl").write_text(json.dumps({
+    (vague_home / "memory").mkdir()
+    (vague_home / "memory" / "ledger.jsonl").write_text(json.dumps({
         "ts": "2026-11-11T10:05:00Z", "scope": "me-repo", "key": "k", "kind": "learning", "text": "t",
         "files": ["src/a.py"], "skill": "dev-ship", "status": "active",
     }) + "\n")
-    (vague_home / "events").mkdir()
-    (vague_home / "events" / "2026-11.jsonl").write_text(json.dumps({
+    (vague_home / "activity").mkdir()
+    (vague_home / "activity" / "2026-11.jsonl").write_text(json.dumps({
         "ts": "2026-11-11T10:00:00Z", "session": "s", "event": "skill_start", "cwd": str(repo), "repo": "me-repo",
         "branch": "main", "root": str(repo), "main_root": str(repo), "is_worktree": False, "runtime": "claude",
         "skill": "dev-ship", "source": "tool",
@@ -94,7 +95,7 @@ def _append_event(vague_home, **fields):
         "session": "s", "cwd": "/x", "repo": "me-repo", "branch": "main", "root": "/x", "main_root": "/x",
         "is_worktree": False, "runtime": "claude", **fields,
     }
-    with (vague_home / "events" / "2026-11.jsonl").open("a") as handle:
+    with (vague_home / "activity" / "2026-11.jsonl").open("a") as handle:
         handle.write(json.dumps(row) + "\n")
 
 
@@ -131,7 +132,7 @@ def test_graph_flags_files_a_skill_wrote_in_the_vault(server, vague_home, monkey
     note = vault / "6. Atomic Notes" / "Note.md"
     note.write_text("x")
     monkeypatch.setenv("VAGUE_VAULT", str(vault))
-    with (vague_home / "memory.jsonl").open("a") as ledger:
+    with (vague_home / "memory" / "ledger.jsonl").open("a") as ledger:
         ledger.write(json.dumps({
             "ts": "2026-11-11T11:00:00Z", "scope": "me-repo", "key": "vault-note", "kind": "learning",
             "text": "Saved Note.", "files": [str(note)], "skill": "vault", "status": "active",

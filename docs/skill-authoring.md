@@ -118,7 +118,7 @@ A later skill finds the document with `vague memory-search --kind doc --skill <w
 
 The preamble hint also shows how to log feedback about the skill (`--about <skill>`), so a skill never repeats it. A skill with its own signals adds a **Feedback to watch for** list before its Handoff, and lists only what is specific to it.
 
-Skills do not log their own start or end. The `vague log-event` hook records each skill start in `~/.vague/events/`, and `vague status` reads it from there.
+Skills do not log their own start or end. The `vague log-event` hook records each skill start in `~/.vague/activity/`, and `vague status` reads it from there.
 
 ---
 

@@ -12,7 +12,8 @@ from typer.testing import CliRunner
 
 import vague.events as events_module
 from vague.cli import app
-from vague.events import Event, append_event, events_path, log_context_access, parse_hook_payload
+from vague.events import Event, append_event, events_path, log_memory_access, parse_hook_payload
+from vague.paths import ledger_path
 
 NOW = datetime(2026, 11, 11, 10, 0, 0, tzinfo=UTC)
 
@@ -162,7 +163,7 @@ def test_parse_unknown_repo_falls_back_without_raising():
 
 
 def test_events_path_rotates_by_month(vague_home, monkeypatch):
-    assert events_path(now=NOW) == vague_home / "events" / "2026-11.jsonl"
+    assert events_path(now=NOW) == vague_home / "activity" / "2026-11.jsonl"
     december = datetime(2026, 12, 1, tzinfo=UTC)
     assert events_path(now=december).name == "2026-12.jsonl"
 
@@ -184,7 +185,7 @@ def test_append_event_twice_appends_two_lines(vague_home, monkeypatch):
 
 def test_append_event_uses_event_month_for_file(vague_home, monkeypatch):
     append_event(event=_event(ts=datetime(2026, 12, 3, tzinfo=UTC)))
-    assert (vague_home / "events" / "2026-12.jsonl").exists()
+    assert (vague_home / "activity" / "2026-12.jsonl").exists()
 
 
 @pytest.fixture
@@ -259,128 +260,109 @@ def in_session(monkeypatch):
 
 
 def _lines(work_home):
-    events_dir = work_home / "events"
+    events_dir = work_home / "activity"
     files = list(events_dir.glob("*.jsonl")) if events_dir.is_dir() else []
     return [json.loads(line) for f in files for line in f.read_text().splitlines()]
 
 
-def _context(work_home):
-    return [e for e in _lines(work_home) if e["event"].startswith("context_")]
+def _memory(work_home):
+    return [e for e in _lines(work_home) if e["event"].startswith("memory_")]
 
 
-def test_memory_log_records_context_write_with_command(work_home, in_session):
+def test_memory_log_records_memory_write_with_command(work_home, in_session):
     result = runner.invoke(app, LOG)
     assert result.exit_code == 0
-    (event,) = _context(work_home)
-    assert event["event"] == "context_write"
+    (event,) = _memory(work_home)
+    assert event["event"] == "memory_write"
     assert event["command"] == "memory-log"
-    assert event["path"] == "memory.jsonl"
+    assert event["path"] == "memory/ledger.jsonl"
     assert event["session"] == "sess-1"
 
 
-def test_memory_search_records_context_read(work_home, in_session, monkeypatch):
+def test_memory_search_records_memory_read(work_home, in_session, monkeypatch):
     runner.invoke(app, LOG)
     monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "sess-2")
     runner.invoke(app, SEARCH)
-    reads = [e for e in _context(work_home) if e["session"] == "sess-2"]
-    assert [(e["event"], e["command"]) for e in reads] == [("context_read", "memory-search")]
-    assert reads[0]["path"] == "memory.jsonl"
+    reads = [e for e in _memory(work_home) if e["session"] == "sess-2"]
+    assert [(e["event"], e["command"]) for e in reads] == [("memory_read", "memory-search")]
+    assert reads[0]["path"] == "memory/ledger.jsonl"
 
 
 def test_context_skill_records_ledger_read_and_no_writes(work_home, in_session):
     runner.invoke(app, LOG)
     runner.invoke(app, ["context", "--skill", "dev-ship"])
-    rows = [(e["event"], e["path"].rsplit("/", 1)[-1]) for e in _context(work_home) if e["command"] == "context"]
-    assert ("context_read", "memory.jsonl") in rows
-    assert [r for r in rows if r[0] == "context_write"] == []
+    rows = [(e["event"], e["path"]) for e in _memory(work_home) if e["command"] == "context"]
+    assert rows == [("memory_read", "memory/ledger.jsonl")]
 
 
 def test_note_write_records_the_ledger_path(work_home, in_session):
     runner.invoke(app, ["memory-log", "note", "a note", "--global", "--scratch"])
-    (event,) = _context(work_home)
-    assert event["path"] == "memory.jsonl"
+    (event,) = _memory(work_home)
+    assert event["path"] == "memory/ledger.jsonl"
 
 
-def test_config_commands_record_their_file(work_home, in_session):
+def test_config_access_logs_no_activity(work_home, in_session):
     runner.invoke(app, ["config-set", "telemetry", "local"])
     runner.invoke(app, ["config-get", "telemetry"])
-    seen = {(e["command"], e["event"], e["path"].rsplit("/", 1)[1]) for e in _context(work_home)}
-    assert ("config-set", "context_write", "config.env") in seen
-    assert ("config-get", "context_read", "config.env") in seen
+    runner.invoke(app, ["context", "--skill", "dev-ship"])
+    assert [e for e in _lines(work_home) if "config" in json.dumps(e)] == []
 
 
 def test_session_id_unset_logs_unknown_session(work_home):
     result = runner.invoke(app, LOG)
     assert result.exit_code == 0
-    (event,) = _context(work_home)
+    (event,) = _memory(work_home)
     assert event["session"] == "unknown"
 
 
 def test_session_id_empty_logs_unknown_session(work_home, monkeypatch):
     monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "")
     runner.invoke(app, LOG)
-    (event,) = _context(work_home)
+    (event,) = _memory(work_home)
     assert event["session"] == "unknown"
 
 
-def test_ids_are_recorded_when_given(work_home, in_session, tmp_path):
-    target = tmp_path / "memory.jsonl"
-    target.write_text("x")
+def test_ids_are_recorded_when_given(work_home, in_session):
+    ledger_path().parent.mkdir(parents=True)
+    ledger_path().write_text("x")
     events_module.begin_command(command="memory-search")
-    log_context_access(kind="read", path=target, command="memory-search", ids=["o-r/k"])
-    (event,) = _context(work_home)
+    log_memory_access(kind="read", command="memory-search", ids=["o-r/k"])
+    (event,) = _memory(work_home)
     assert event["ids"] == ["o-r/k"]
+
+
+def test_read_of_a_missing_ledger_logs_nothing(work_home, in_session):
+    events_module.begin_command(command="memory-search")
+    log_memory_access(kind="read", command="memory-search", ids=[])
+    assert _memory(work_home) == []
 
 
 def test_no_events_when_telemetry_off(work_home, in_session):
     runner.invoke(app, ["config-set", "telemetry", "off"])
     runner.invoke(app, LOG)
     runner.invoke(app, SEARCH)
-    assert [e for e in _context(work_home) if e["command"].startswith("memory")] == []
+    assert [e for e in _memory(work_home) if e["command"].startswith("memory")] == []
 
 
 def test_unwritable_events_dir_leaves_command_output_unchanged(work_home, in_session):
     runner.invoke(app, LOG)
     baseline = runner.invoke(app, SEARCH)
-    shutil.rmtree(work_home / "events")
-    (work_home / "events").write_text("a file where the directory should be")
+    shutil.rmtree(work_home / "activity")
+    (work_home / "activity").write_text("a file where the directory should be")
     result = runner.invoke(app, SEARCH)
     assert result.exit_code == baseline.exit_code == 0
     assert result.stdout == baseline.stdout
     assert result.stderr == baseline.stderr
 
 
-def test_path_is_normalized_through_symlinks(work_home, in_session, tmp_path):
-    real = tmp_path / "real"
-    real.mkdir()
-    (real / "memory.jsonl").write_text("x")
-    link = tmp_path / "link"
-    link.symlink_to(real)
-    events_module.begin_command(command="memory-search")
-    log_context_access(kind="read", path=link / "sub" / ".." / "memory.jsonl", command="memory-search")
-    (event,) = _context(work_home)
-    assert event["path"] == str((real / "memory.jsonl").resolve())
-
-
 def test_contents_never_appear_in_event_lines(work_home, in_session):
     runner.invoke(app, LOG)
     runner.invoke(app, SEARCH)
-    raw = "".join(f.read_text() for f in (work_home / "events").glob("*.jsonl"))
+    raw = "".join(f.read_text() for f in (work_home / "activity").glob("*.jsonl"))
     assert "TOPSECRETINSIGHT" not in raw
 
 
-def test_context_path_is_symlink_resolved(work_home, in_session, tmp_path):
-    real = tmp_path / "real.md"
-    real.write_text("x")
-    link = tmp_path / "link.md"
-    link.symlink_to(real)
-    events_module.begin_command(command="config-get")
-    log_context_access(kind="read", path=link, command="config-get")
-    (row,) = _context(work_home)
-    assert row["path"] == str(real.resolve())
-
-
-def test_log_event_itself_logs_no_context_events(work_home, in_session):
+def test_log_event_itself_logs_no_memory_events(work_home, in_session):
     (work_home / "config.env").write_text("telemetry=local\n")
     payload = {
         "hook_event_name": "PostToolUse", "tool_name": "Skill", "tool_input": {"skill": "learn"},
@@ -388,13 +370,12 @@ def test_log_event_itself_logs_no_context_events(work_home, in_session):
     }
     result = runner.invoke(app, ["log-event"], input=json.dumps(payload))
     assert result.exit_code == 0
-    assert _context(work_home) == []
+    assert _memory(work_home) == []
     assert [e["event"] for e in _lines(work_home)] == ["skill_start"]
 
 
-def test_git_context_computed_once_for_command_touching_two_files(work_home, in_session, monkeypatch):
+def test_git_context_computed_once_per_command(work_home, in_session, monkeypatch):
     runner.invoke(app, LOG)
-    runner.invoke(app, ["config-set", "telemetry", "local"])
     calls = []
     real = events_module.get_git_context
 
@@ -403,21 +384,21 @@ def test_git_context_computed_once_for_command_touching_two_files(work_home, in_
         return real(*args, **kwargs)
 
     monkeypatch.setattr(events_module, "get_git_context", counting)
-    before = len(_context(work_home))
-    runner.invoke(app, ["context", "--skill", "dev-ship"])
-    assert len(_context(work_home)) - before >= 2
+    events_module.begin_command(command="memory-log")
+    log_memory_access(kind="read", ids=["o-r/a"])
+    log_memory_access(kind="write", ids=["o-r/a"])
     assert len(calls) == 1
 
 
-def test_status_logs_no_context_reads(work_home, in_session):
+def test_status_logs_no_memory_reads(work_home, in_session):
     runner.invoke(app, ["memory-log", "k", "a fact", "--global"])
     result = runner.invoke(app, ["status", "--json"])
     assert result.exit_code == 0
-    assert [e for e in _context(work_home) if e["command"] == "status"] == []
+    assert [e for e in _memory(work_home) if e["command"] == "status"] == []
 
 
 def _lines(vague_home):
-    files = list((vague_home / "events").glob("*.jsonl")) if (vague_home / "events").exists() else []
+    files = list((vague_home / "activity").glob("*.jsonl")) if (vague_home / "activity").exists() else []
     return [json.loads(line) for f in files for line in f.read_text().splitlines()]
 
 
@@ -442,7 +423,7 @@ def test_log_event_slash_prompt_stores_name_only(vague_home):
         "session_id": "s1", "cwd": "/nonexistent/x",
     }
     runner.invoke(app, ["log-event"], input=json.dumps(payload))
-    raw = "".join(f.read_text() for f in (vague_home / "events").glob("*.jsonl"))
+    raw = "".join(f.read_text() for f in (vague_home / "activity").glob("*.jsonl"))
     assert "TOPSECRETTEXT" not in raw
     assert json.loads(raw)["skill"] == "dev-ship"
 
@@ -479,7 +460,7 @@ def test_log_event_telemetry_off_writes_nothing(vague_home):
     (vague_home / "config.env").write_text("telemetry=off\n")
     result = runner.invoke(app, ["log-event"], input=_skill_payload_json())
     assert result.exit_code == 0
-    assert not (vague_home / "events").exists()
+    assert not (vague_home / "activity").exists()
 
 
 @pytest.mark.parametrize("stdin", ["", "not json", "[1, 2]", "null"])
@@ -487,7 +468,7 @@ def test_log_event_bad_stdin_exits_zero_silently(vague_home, stdin):
     result = runner.invoke(app, ["log-event"], input=stdin)
     assert result.exit_code == 0
     assert result.stdout == ""
-    assert not (vague_home / "events").exists()
+    assert not (vague_home / "activity").exists()
 
 
 def test_log_event_unwritable_home_exits_zero_silently(tmp_path, monkeypatch):
@@ -613,4 +594,39 @@ def test_telemetry_off_skips_event_but_runs_check(vague_home, bundled_root, skil
 
     assert result.exit_code == 2
     assert "description" in result.stderr
-    assert not (vague_home / "events").exists()
+    assert not (vague_home / "activity").exists()
+
+
+# --- read_events: rows logged before the memory/activity rename ------------------------------
+
+def _write_rows(home, *rows):
+    month = home / "activity" / "2026-11.jsonl"
+    month.parent.mkdir(parents=True, exist_ok=True)
+    month.write_text("".join(json.dumps(row) + "\n" for row in rows))
+
+
+def test_read_events_renames_old_ledger_rows_to_memory_events(vague_home):
+    _write_rows(vague_home,
+                {"ts": "2026-11-01T00:00:00Z", "event": "context_read", "path": "memory.jsonl", "ids": ["o-r/k"]},
+                {"ts": "2026-11-01T00:00:01Z", "event": "context_write", "path": "memory.jsonl", "ids": ["o-r/k"]})
+    assert [(r["event"], r["path"]) for r in events_module.read_events()] == [
+        ("memory_read", "memory/ledger.jsonl"), ("memory_write", "memory/ledger.jsonl")]
+
+
+def test_read_events_treats_pre_ledger_memory_files_as_memory_events(vague_home):
+    _write_rows(vague_home,
+                {"ts": "2026-11-01T00:00:00Z", "event": "context_write", "path": "/h/.vague/learnings/o-r.jsonl"})
+    assert [r["event"] for r in events_module.read_events()] == ["memory_write"]
+
+
+def test_read_events_drops_old_config_rows(vague_home):
+    _write_rows(vague_home,
+                {"ts": "2026-11-01T00:00:00Z", "event": "context_read", "path": "/h/.vague/config.env"},
+                {"ts": "2026-11-01T00:00:01Z", "event": "skill_start", "skill": "x"})
+    assert [r["event"] for r in events_module.read_events()] == ["skill_start"]
+
+
+def test_read_events_keeps_new_rows_unchanged(vague_home):
+    row = {"ts": "2026-11-01T00:00:00Z", "event": "memory_read", "path": "memory/ledger.jsonl", "ids": []}
+    _write_rows(vague_home, row)
+    assert events_module.read_events() == [row]

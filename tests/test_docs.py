@@ -179,3 +179,18 @@ def test_dev_review_never_edits_files():
     frontmatter = read_md(path=SKILLS_DIR / "dev-review" / "SKILL.md")
     assert {"Write", "Edit", "NotebookEdit"}.isdisjoint(frontmatter["allowed-tools"])
     assert "Agent" in frontmatter["allowed-tools"]
+
+
+OLD_STATE_NAMES = re.compile(r"memory\.jsonl|\bevents/|context_read|context_write")
+# A line that explains the rename has to name the old layout.
+RENAME_NOTE = re.compile(r"\brenames?\b")
+
+
+def test_shipped_text_uses_the_memory_and_activity_layout():
+    """`memory/ledger.jsonl` and `activity/` replaced `memory.jsonl` and `events/`. Old names confuse a reader."""
+    texts = [REPO_ROOT / "README.md", *sorted((REPO_ROOT / "docs").glob("*.*")),
+             *sorted((SKILLS_DIR.parent).rglob("*.md")), SKILLS_DIR.parent / "ui" / "index.html"]
+    stale = [f"{p.relative_to(REPO_ROOT)}:{n}" for p in texts if p.suffix in (".md", ".html")
+             for n, line in enumerate(p.read_text(encoding="utf-8").splitlines(), start=1)
+             if OLD_STATE_NAMES.search(line) and not RENAME_NOTE.search(line)]
+    assert stale == []

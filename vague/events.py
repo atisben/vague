@@ -30,7 +30,7 @@ from vague.config import get_config, load_config
 from vague.git import GitContext, get_git_context, get_repo_slug
 from vague.hooks import edited_file
 from vague.log import get_logger
-from vague.paths import vague_home
+from vague.paths import activity_dir, ledger_path
 
 _SLASH_RE = re.compile(r"^/([a-z0-9][a-z0-9:_-]*)")
 
@@ -46,7 +46,7 @@ def _normalize_path(path: str, cwd: str) -> str:
 class Event(BaseModel):
     ts: datetime
     session: str
-    event: Literal["skill_start", "file_write", "context_read", "context_write"]
+    event: Literal["skill_start", "file_write", "memory_read", "memory_write"]
     cwd: str
     repo: str
     branch: str
@@ -66,7 +66,7 @@ class Event(BaseModel):
 def events_path(now: datetime | None = None) -> Path:
     """Monthly file, so no single log grows without bound."""
     moment = now or datetime.now(UTC)
-    return vague_home() / "events" / f"{moment:%Y-%m}.jsonl"
+    return activity_dir() / f"{moment:%Y-%m}.jsonl"
 
 
 def _runtime() -> str:
@@ -159,7 +159,7 @@ def append_event(event: Event) -> None:
 # CliRunner test that invokes several commands in one process sees each fresh.
 _current_command: str | None = None
 _git_cache: tuple[GitContext, str] | None = None
-_logged: set[tuple[str, str]] = set()
+_logged: set[str] = set()
 
 
 def begin_command(command: str | None) -> None:
@@ -171,7 +171,6 @@ def begin_command(command: str | None) -> None:
 
 
 def _telemetry_off() -> bool:
-    # load_config, not get_config: get_config logs a context read, which would call back here.
     return load_config().get("telemetry") == "off"
 
 
@@ -188,17 +187,14 @@ def _git_for_cwd() -> tuple[GitContext, str]:
     return _git_cache
 
 
-def _memory_name(resolved: str) -> str | None:
-    """`memory.jsonl` for the memory ledger, so the event names the store, not the machine."""
-    name = os.path.relpath(resolved, os.path.realpath(vague_home()))
-    return name if name == "memory.jsonl" else None
+# How a memory event names the ledger: relative to $VAGUE_HOME, so the event names the store, not the machine.
+LEDGER_NAME = "memory/ledger.jsonl"
 
 
-def log_context_access(
-    kind: Literal["read", "write"], path: Path, command: str | None = None, ids: list[str] | None = None
-) -> None:
-    """Record that a vague command read or wrote a state file. Never raises, never prints.
+def log_memory_access(kind: Literal["read", "write"], ids: list[str], command: str | None = None) -> None:
+    """Record that a vague command read or wrote the memory ledger. Never raises, never prints.
 
+    This is the only line from memory into activity, and it carries `scope/key` names, never memory text.
     Outside Claude Code (no session id) the session is "unknown": other agents
     and terminal runs still use memory, and the usage graph needs those reads too.
     `log-event` is excluded so the hook never logs itself.
@@ -208,40 +204,51 @@ def log_context_access(
         command = command or _current_command
         if not command or command == "log-event":
             return
-        cwd = os.getcwd()
-        resolved = _normalize_path(str(path), cwd)
-        # A read of a missing file pulled no context into the skill.
-        if kind == "read" and not os.path.exists(resolved):
+        # A read of a missing ledger pulled no memory into the skill.
+        if kind == "read" and not ledger_path().exists():
             return
-        if _telemetry_off():
+        if _telemetry_off() or kind in _logged:
             return
-        key = (kind, resolved)
-        if key in _logged:
-            return
-        _logged.add(key)
+        _logged.add(kind)
         git, repo = _git_for_cwd()
         append_event(Event(
             ts=datetime.now(UTC),
             session=session,
-            event=f"context_{kind}",
-            cwd=cwd,
+            event=f"memory_{kind}",
+            cwd=os.getcwd(),
             repo=repo,
             branch=git.branch,
             root=str(git.root),
             main_root=str(git.main_root),
             is_worktree=git.is_worktree,
             runtime=_runtime(),
-            path=_memory_name(resolved=resolved) or resolved,
+            path=LEDGER_NAME,
             command=command,
             ids=ids,
         ))
     except Exception as e:
-        get_logger().warning("context event failed: %s", e)
+        get_logger().warning("memory event failed: %s", e)
 
 
 def read_events() -> list[dict]:
-    """Every parseable event row across the monthly files, oldest file first."""
-    return [row for path in sorted(events_path().parent.glob("*.jsonl")) for row in jsonl.read(path=path)]
+    """Every parseable event row across the monthly files, oldest file first, in today's vocabulary."""
+    rows = (_current_name(row=row) for path in sorted(activity_dir().glob("*.jsonl")) for row in jsonl.read(path=path))
+    return [row for row in rows if row is not None]
+
+
+def _current_name(row: dict) -> dict | None:
+    """Rename a row logged before the memory/activity split, so no reader needs to know the old names.
+
+    `context_*` rows named either the memory ledger (any older ledger file included) or config.env.
+    Config access is no longer logged, so those rows are dropped.
+    """
+    if row.get("event") not in ("context_read", "context_write"):
+        return row
+    path = str(row.get("path") or "")
+    if os.path.basename(path) == "config.env":
+        return None
+    kind = row["event"].removeprefix("context_")
+    return {**row, "event": f"memory_{kind}", "path": LEDGER_NAME if path == "memory.jsonl" else path}
 
 
 def event_ts(value: object) -> datetime | None:

@@ -161,7 +161,7 @@ def test_skill_usage_counts_starts_per_skill_and_project():
 
 
 def test_skill_usage_ignores_context_events_and_other_dates():
-    read = _event(event="context_read", skill=None)
+    read = _event(event="memory_read", skill=None)
     old = _event(ts="2026-01-01T00:00:00Z")
     usage = skill_usage(events=[read, old, _event()], since=datetime(2026, 11, 1, tzinfo=UTC))
 
