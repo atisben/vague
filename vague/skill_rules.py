@@ -44,6 +44,8 @@ class SkillHookMatcher(BaseModel):
 
 # The README skill map lists categories in this order.
 CATEGORIES = ("Entry point", "Planning", "Design", "Execution", "Reflection", "Management", "Interview prep")
+# Personal-workflow categories a team reader rarely needs: the README folds them into one <details> block.
+COLLAPSED_CATEGORIES = ("Management", "Interview prep")
 Category = Literal["Entry point", "Planning", "Design", "Execution", "Reflection", "Management", "Interview prep"]
 
 
@@ -302,9 +304,18 @@ def skill_map(skill_dirs: list[Path]) -> str:
         rows.setdefault(str(frontmatter.get("category")), []).append(
             f"| `/{directory.name}` | {frontmatter.get('summary', '')} |\n"
         )
-    return "\n".join(
-        f"### {category}\n| Command | When to use |\n|---|---|\n" + "".join(rows[category])
-        for category in CATEGORIES if category in rows
+    def table(category: str) -> str:
+        return f"### {category}\n| Command | When to use |\n|---|---|\n" + "".join(rows[category])
+
+    shown = "\n".join(table(category=c) for c in CATEGORIES if c in rows and c not in COLLAPSED_CATEGORIES)
+    collapsed = [c for c in CATEGORIES if c in rows and c in COLLAPSED_CATEGORIES]
+    if not collapsed:
+        return shown
+    count = sum(len(rows[c]) for c in collapsed)
+    hidden = "\n".join(table(category=c) for c in collapsed)
+    return (
+        f"{shown}\n<details>\n<summary>Personal skills: management and interview prep ({count})</summary>\n\n"
+        f"{hidden}\n</details>\n"
     )
 
 
