@@ -126,6 +126,19 @@ def test_skill_map_groups_skills_by_category_in_a_fixed_order(tmp_path, skill_di
     )
 
 
+def test_skill_map_collapses_personal_categories_in_details(tmp_path, skill_dir):
+    skill_dir(name="ship", fields={"category": "Execution", "summary": "Ship it."})
+    skill_dir(name="mock", fields={"category": "Interview prep", "summary": "Mock it."})
+    skill_dir(name="log", fields={"category": "Management", "summary": "Log it."})
+    assert skill_map(skill_dirs=sorted(d for d in tmp_path.iterdir())) == (
+        "### Execution\n| Command | When to use |\n|---|---|\n| `/ship` | Ship it. |\n\n"
+        "<details>\n<summary>Personal skills: management and interview prep (2)</summary>\n\n"
+        "### Management\n| Command | When to use |\n|---|---|\n| `/log` | Log it. |\n\n"
+        "### Interview prep\n| Command | When to use |\n|---|---|\n| `/mock` | Mock it. |\n\n"
+        "</details>\n"
+    )
+
+
 def test_check_skill_requires_a_known_category_and_a_summary(skill_dir):
     unknown = check_skill(skill_dir=skill_dir(name="odd", fields={"category": "Misc"}))
     assert any("invalid manifest" in f and "category" in f for f in unknown), unknown
