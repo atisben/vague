@@ -28,11 +28,14 @@ Kind = Literal["record", "knowledge", "plan"]
 ARCHIVE_DIR = "9. Archive"
 # Obsidian internals, templates, binary attachments and plugin-owned drawings are not notes to clean.
 SKIPPED_DIRS = frozenset({"5. Templates", "7. Attachments", "8. Excalidraw", "Excalidraw"})
-TEMPLATE_SECTIONS = ("# Next Actions", "# References")
 
 _TAG_PATTERN = re.compile(r"^[a-z0-9_/-]+$")
 _WIKILINK_PATTERN = re.compile(r"!?\[\[([^\]|#]+)")
 _HEADING_LINE = re.compile(r"^#{1,6} .*$", re.MULTILINE)
+# Hand-written notes vary the case and level of the two template sections: `## Next actions` counts.
+_TEMPLATE_SECTIONS = tuple(
+    re.compile(rf"^#{{1,6}}\s+{name}\s*$", re.IGNORECASE | re.MULTILINE) for name in ("next actions", "references")
+)
 _H1_DATE = re.compile(r"^# (\d{4}-\d{2}-\d{2})\b", re.MULTILINE)
 
 # A record is history (a review, an interview, a meeting): fix its hygiene, never rewrite it.
@@ -91,6 +94,11 @@ class _Parsed:
 def _fold(text: str) -> str:
     """Lowercase and strip accents, so `Planche à voile` and `planche a voile` compare equal."""
     return unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode().lower()
+
+
+def _link_key(name: str) -> str:
+    """The form a title and a link to it share: macOS file names may be NFD while typed links are NFC."""
+    return unicodedata.normalize("NFC", name).lower()
 
 
 def _tokens(text: str, min_len: int = 2) -> list[str]:
@@ -173,8 +181,7 @@ def _issues(parsed: _Parsed, tags: list[str]) -> list[str]:
     else:
         found = [] if tags else ["no-tags"]
         found += [f"bad-tag: {t}" for t in tags if not _TAG_PATTERN.match(t)]
-    lines = {line.strip() for line in parsed.body.splitlines()}
-    if not all(section in lines for section in TEMPLATE_SECTIONS):
+    if not all(section.search(parsed.body) for section in _TEMPLATE_SECTIONS):
         found.append("missing-sections")
     return found
 
@@ -242,8 +249,8 @@ def scan(vault: Path, today: date, agent_paths: Iterable[str] = (), grace_days: 
 
     inbound: Counter[str] = Counter()
     for p in live:
-        targets = {Path(t.strip()).stem.lower() for t in _WIKILINK_PATTERN.findall(p.body)}
-        targets.discard(p.path.stem.lower())
+        targets = {_link_key(name=Path(t.strip()).stem) for t in _WIKILINK_PATTERN.findall(p.body)}
+        targets.discard(_link_key(name=p.path.stem))
         inbound.update(targets)
 
     notes: list[Note] = []
@@ -260,7 +267,7 @@ def scan(vault: Path, today: date, agent_paths: Iterable[str] = (), grace_days: 
             tags=tags,
             age_days=(today - _written_on(parsed=p)).days,
             words=len(p.body.split()),
-            inbound=max(inbound[n.lower()] for n in names),
+            inbound=max(inbound[_link_key(name=n)] for n in names),
             agent_written=os.path.realpath(p.path) in agent,
             issues=_issues(parsed=p, tags=tags),
         ))

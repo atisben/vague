@@ -9,7 +9,7 @@ tasks:
       - vague install
 
   sync:
-    desc: Relink skills and regenerate the instruction block (after adding, renaming, or retriggering a skill)
+    desc: Relink skills and regenerate the instruction block (after adding or renaming a skill, or editing guidelines.md)
     cmds:
       - vague install
 

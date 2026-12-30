@@ -31,7 +31,7 @@ Written to `~/.vague/activity/YYYY-MM.jsonl` (one file per month, one JSON line 
 
 Skill starts and file writes come from `vague log-event`, which a Claude Code hook runs with the hook payload on stdin. No agent has to cooperate, so no model can skip the step. Memory events come from `vague` itself. Capture is best-effort: a failed write is swallowed, and the command's output still prints.
 
-`vague status` reads these events back: each project's path and last activity, plus git checks across all your projects. `/triage` runs it as its first step.
+`vague status` reads these events back: each project's path and last activity, plus git checks across all your projects.
 
 A skill started in a worktree:
 

@@ -14,7 +14,6 @@ import typer
 
 from vague.config import claude_dirs, profile_name_for
 from vague.paths import atomic_write, vague_home
-from vague.skill_rules import skill_trigger
 
 MARKER_START = "<!-- vague:start -->"
 MARKER_END = "<!-- vague:end -->"
@@ -172,45 +171,12 @@ def write_instruction_block(runtime: Runtime, block: str) -> None:
 
 
 def _get_instructions_block() -> str:
-    """Assemble the managed block: public guidelines, then skill routing.
+    """The managed block: the public guidelines.
 
     Private, per-profile content belongs in the user's own file outside the markers, which install never
-    touches. A missing guidelines file degrades to the skill section alone rather than failing the install.
+    touches. A missing guidelines file raises: an empty block would erase the installed one.
     """
-    skill_section = _build_skill_section()
-    guidelines_file = _get_guidelines_file()
-    guidelines = guidelines_file.read_text().strip() if guidelines_file.is_file() else ""
-    return guidelines + "\n\n" + skill_section if guidelines else skill_section
-
-
-def _build_skill_section() -> str:
-    """Build the vague skill routing section from each skill's `Trigger:` phrases."""
-    skill_dirs = _bundled_skills()
-    skill_count = len(skill_dirs)
-    rows = [f"| {trigger} | `/{d.name}` |" for d in skill_dirs if (trigger := skill_trigger(skill_dir=d))]
-
-    lines = [
-        "# vague",
-        "",
-        f"Personal development workflow toolkit. {skill_count} skills for the full software development lifecycle.",
-        "",
-        "## Skill Routing",
-        "",
-        "When the user's request matches a skill below, invoke it using the Skill tool as your FIRST action. Do NOT answer directly first.",  # noqa: E501
-        "",
-        "| Trigger | Skill |",
-        "|---------|-------|",
-        *rows,
-        "",
-        "## Skills Location",
-        "",
-        "Skills are symlinked into each configured runtime's `skills/` directory by `vague install`, pointing at this package's bundled `assets/skills/`. Edits to the bundled assets propagate live; re-run `vague install` only to add new runtimes or relink after reinstalling the package.",  # noqa: E501
-        "",
-        "## State",
-        "",
-        "All persistent state lives in `~/.vague/`. Never hardcode paths — always use `$VAGUE_HOME` or the default `~/.vague`.",  # noqa: E501
-    ]
-    return "\n".join(lines) + "\n"
+    return _get_guidelines_file().read_text().strip()
 
 
 def _install_to_runtime(runtime: Runtime) -> int:

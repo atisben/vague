@@ -11,7 +11,7 @@ git clone https://github.com/atisben/vague.git && cd vague
 task install    # installs the CLI and links the skills into Claude Code
 ```
 
-Then type `/triage` in Claude Code. It reads what is on your plate and routes you to the right skill. To update later, `git pull`: skill edits are live. [Install and profiles](docs/install.md) covers requirements and several Claude profiles.
+Then say what you need in Claude Code: it picks the matching skill. You can also type one, such as `/plan-ideation`. To update later, `git pull`: skill edits are live. [Install and profiles](docs/install.md) covers requirements and several Claude profiles.
 
 ## How Memory Works
 
@@ -49,11 +49,6 @@ Side tools: `/dev-investigate` when a bug appears, `/diagram` or `/slides` to ex
 ## Skills
 
 <!-- skills:start -->
-### Entry point
-| Command | When to use |
-|---|---|
-| `/triage` | The front door. Triage what's on your plate and route to the right skill. |
-
 ### Planning
 | Command | When to use |
 |---|---|
@@ -66,7 +61,6 @@ Side tools: `/dev-investigate` when a bug appears, `/diagram` or `/slides` to ex
 | `/diagram` | Build a mind map or an architecture overview as a self-contained HTML diagram. |
 | `/impeccable` | Design, critique, audit, or polish a web UI: a design brief kept in memory, three HTML mockups to pick from, then read-only reviewer subagents check the build. |
 | `/slides` | Build an animated HTML slide deck (fixed 16:9 stage) from notes or a .pptx: pick a style from three live previews, then export to PDF. |
-| `/vault-excalidraw` | Draw an architecture, flow, map or timeline as a Mermaid flowchart in a vault note, then import it into Excalidraw as editable shapes. |
 
 ### Execution
 | Command | When to use |
@@ -80,18 +74,17 @@ Side tools: `/dev-investigate` when a bug appears, `/diagram` or `/slides` to ex
 | Command | When to use |
 |---|---|
 | `/retro` | Session retrospective: fix checks, standards and skills, and curate the memory ledger. |
-| `/vault` | Save, search, and export artifacts (HTML diagrams, images) to your Obsidian vault. |
+| `/vault` | Save, update, search, and export artifacts (HTML diagrams, images) to your Obsidian vault. |
 | `/vault-clean` | Keep the vault current: fix frontmatter, distill shipped plans into decisions, merge duplicates, build topic hubs, archive before deleting. |
 
 <details>
-<summary>Personal skills: management and interview prep (9)</summary>
+<summary>Personal skills: management and interview prep (8)</summary>
 
 ### Management
 | Command | When to use |
 |---|---|
 | `/mgmt-log` | Log a 1:1, capture feedback or a win for a report. |
-| `/mgmt-progress` | Team progress, promo readiness, review status. |
-| `/mgmt-review` | Run a performance review for a report. |
+| `/mgmt-review` | Run a performance review for a report, yourself, or your manager. |
 | `/mgmt-setup` | Set up your team, import a career ladder, add team members. |
 
 ### Interview prep

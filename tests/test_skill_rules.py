@@ -41,7 +41,7 @@ def test_check_skill_reports_missing_skill_md(tmp_path):
 
 def test_check_skill_requires_own_name_in_preamble(skill_dir):
     no_flag = skill_dir(name="no-flag", body='```bash\neval "$(vague context --shell)"\n```\n')
-    other_name = skill_dir(name="vault", body=_preamble("vault-excalidraw"))
+    other_name = skill_dir(name="vault", body=_preamble("vault-clean"))
     assert any("--skill no-flag" in f for f in check_skill(skill_dir=no_flag))
     assert any("--skill vault" in f for f in check_skill(skill_dir=other_name))
 
@@ -205,7 +205,7 @@ def test_check_repo_ignores_project_paths_outside_vague_state(tmp_path, skill_di
 
 @pytest.mark.parametrize("line", [
     'vague memory-log <kebab-key> "Saved <name>." --files "<absolute path>" --skill <current skill>',
-    'vague memory-log excalidraw-x "Drew X as a Mermaid note." --files "<path>" --skill vault-excalidraw',
+    'vague memory-log diagram-x "Drew X as a mind map." --files "<path>" --skill diagram',
 ])
 def test_check_repo_reports_saved_learning_convention_in_guidelines(tmp_path, skill_dir, line):
     repo = _fake_docs_repo(tmp_path, skill_dir, guidelines=f"| deliverable | `{line}` |\n")
@@ -225,7 +225,7 @@ def test_file_writing_skills_log_their_deliverable_with_doc(skill_dir):
     doc_log = '\n```bash\nvague memory-log eng-plan-x "Plan." --doc --files "/p.md" --skill plan-eng\n```\n'
     with_doc = skill_dir(name="plan-eng", fields=fields, body=_preamble("plan-eng") + doc_log)
     assert check_skill(skill_dir=with_doc) == []
-    assert not any("deliverable-doc-memory" in f for f in check_skill(skill_dir=skill_dir(name="triage")))
+    assert not any("deliverable-doc-memory" in f for f in check_skill(skill_dir=skill_dir(name="dev-ship")))
 
 
 def test_check_skill_reports_link_to_missing_reference_file(skill_dir):

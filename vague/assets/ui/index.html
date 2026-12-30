@@ -562,7 +562,7 @@
           <tr><th scope="row"><code>activity/YYYY-MM.jsonl</code></th><td>Skill starts, file writes, memory reads and writes</td><td>You, through <code>vague ui</code> and <code>vague status</code></td><td>The <code>vague log-event</code> hook and vague itself</td></tr>
         </tbody>
       </table></div>
-      <p class="g-seam">The stores cross in one direction only. When a command serves or writes memories, it appends a <code>memory_read</code> or <code>memory_write</code> line to activity, with the <code>scope/key</code> names and never the text. Agents never read activity. The one exception is the <code>vague status</code> table that <code>/triage</code> prints.</p>
+      <p class="g-seam">The stores cross in one direction only. When a command serves or writes memories, it appends a <code>memory_read</code> or <code>memory_write</code> line to activity, with the <code>scope/key</code> names and never the text. Agents never read activity.</p>
       <p>All state lives in one folder, <code>~/.vague/</code>, or in <code>$VAGUE_HOME</code> when you set it. Your repo is only read, for its name and branch. <code>vague install</code> writes this map to <code>~/.vague/README.md</code> as well.</p>
 <pre class="g-tree"><code>~/.vague/
 ├── README.md             <span class="c">this map: what goes where, who reads it</span>
@@ -588,7 +588,7 @@
           <ul>
             <li><code>skills/</code>: a link to each skill folder</li>
             <li><code>agents/</code>: a link to each agent</li>
-            <li><code>CLAUDE.md</code>: the guidelines and routing table between the <code>vague:start</code> and <code>vague:end</code> markers. Your own text stays untouched.</li>
+            <li><code>CLAUDE.md</code>: the guidelines between the <code>vague:start</code> and <code>vague:end</code> markers. Your own text stays untouched.</li>
             <li><code>settings.json</code>: the two hooks that run <code>vague log-event</code></li>
           </ul></div>
       </div>
@@ -1628,7 +1628,7 @@ const GUIDE = { step: 0, steps: [
   { title: "You look back", nodes: ["n-mem", "n-ev", "n-out"], edges: ["e-read"],
     text: "This page reads both stores: memory for the text, activity for what ran. Live shows what the agents of your current session were served and created. History lists the files past runs wrote. Graph draws it all as one picture.",
     code: "vague ui        # this page, on http://127.0.0.1:8765\nvague status    # the same data as a table in the terminal",
-    note: "/triage runs vague status as its first step." },
+    note: "Neither command changes the stores." },
 ] };
 const gSteps = [...document.querySelectorAll(".gstep button")];
 function showStep(i) {

@@ -1,6 +1,6 @@
 ---
 name: plan-eng
-version: 1.0.0
+version: 1.1.0
 category: Planning
 summary: Lock in architecture, data model, test strategy.
 description: |
@@ -39,11 +39,18 @@ git log --oneline -5 2>/dev/null || true
 
 Each search line prints as `scope/key  [skill]  text  (files: <path>)`, newest first. The path is a vault note. Read the newest `design-doc-*` note. If a `ceo-plan-*` note exists, read it too — scope decisions and deferred items from the CEO review should inform architecture choices. An `eng-plan-*` key for this branch means an earlier plan exists: revise that note rather than starting over. Ask the user to confirm which plan to review.
 
+**Check the plan before you trust it.** A plan records intent, not what was built. Run two checks before you use it as context:
+
+1. **Same topic?** If no saved plan covers the current request, use this conversation as the source and say so. Do not ask the user to pick an unrelated plan.
+2. **Still true?** List the files, tables, and functions the plan names, and check each against the repo. Report every difference in one line: "The plan names `a.py`, the repo has `b.py`." Where they differ, the repo wins.
+
 ---
 
 ## Critical Rule: One Question at a Time
 
 **STOP** after each issue. AskUserQuestion once per issue. Never batch. Always state your recommendation and why. If the fix is obvious and non-controversial, apply it and say what you did — don't waste a question.
+
+**Simplest option first.** Option A is always the smallest change that satisfies the literal request, even when you recommend another one. Reuse what exists before you add a file, a class, a parameter, or a query. Offer a more complex option only with the concrete need it serves, and drop it if you cannot name one. If the user calls a design too complex, remove parts. Do not re-explain it.
 
 ---
 

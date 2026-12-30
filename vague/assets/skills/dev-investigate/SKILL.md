@@ -1,10 +1,11 @@
 ---
 name: dev-investigate
-version: 1.0.0
+version: 1.1.0
 category: Execution
 summary: Debug systematically — root cause first.
 description: |
-  Systematic debugging. Four phases: investigate, analyze, hypothesize, implement.
+  Systematic debugging of any problem: a code bug, a failed job, a wrong number, an alert.
+  Five steps: read, reproduce, test the likely causes, prove the root cause, then fix or explain.
   Iron Law: no fixes without root cause.
   Trigger: "debug this", "fix this bug", "why is this broken", "root cause analysis".
 allowed-tools:
@@ -32,117 +33,128 @@ eval "$(vague context --shell --skill dev-investigate)"
 
 ---
 
-## Phase 1: Investigate
+## What this skill does
 
-Gather all available evidence before forming any hypothesis.
+```
+ ┌──────────────┐   ┌──────────────┐   ┌──────────────┐   ┌──────────────┐   ┌──────────────┐
+ │ 1. Read what │──▶│ 2. Reproduce │──▶│ 3. Test the  │──▶│ 4. Prove the │──▶│ 5. Fix, or   │
+ │ you have     │   │ the problem  │   │ likely causes│   │ root cause   │   │ explain      │
+ └──────────────┘   └──────────────┘   └──────────────┘   └──────────────┘   └──────────────┘
+                                              ▲                  │
+                                              └── not proven ────┘
+```
 
-The preamble already printed the ranked memories for this project. Search for more with 2-3 words from the error or the affected module:
+---
+
+## Step 1: Read What You Have
+
+Read everything the user gave: the message, stack trace, alert, link, or screenshot. Then look for what is already known:
 
 ```bash
-# Check if we've seen this before
-vague memory-search <words from the error or module> 2>/dev/null || true
+# Seen before? Use 2-3 words from the error or the affected module
+vague memory-search <words> 2>/dev/null || true
 # Recent changes
 git log --oneline -10 2>/dev/null
-git diff HEAD~5..HEAD --stat 2>/dev/null || true
-# Environment
-echo "NODE: $(node --version 2>/dev/null || echo N/A)"
-echo "RUBY: $(ruby --version 2>/dev/null || echo N/A)"
-echo "PYTHON: $(python3 --version 2>/dev/null || echo N/A)"
-# Recent errors in logs (if available)
-tail -50 log/development.log 2>/dev/null || true
 ```
 
-If prior memories match the error or affected area, surface them: "We've seen something related before: [insight]. This may inform the investigation."
+If a memory matches, tell the user: "We've seen something related before: [insight]."
 
-Ask the user:
-1. "What exactly happens? (Paste the full error message / stack trace)"
-2. "What were you doing when it happened?"
-3. "When did it last work?"
-4. "What changed between when it worked and now?"
+Fill in these four facts from the evidence:
 
-Do NOT skip any of these questions. All four answers are required before Phase 2.
+1. What exactly happens, and what should happen instead?
+2. Where and when does it happen?
+3. When did it last work?
+4. What changed since then?
+
+Find the missing facts yourself in the code, the logs, the git history, or the data. **Ask the user only for a fact that you cannot find and that changes where you look.** Ask all such questions at once.
+
+**Check access before you start.** Name the tools and logins this problem needs, such as the project's test environment, a database, or a cloud account. Try each one with a cheap read-only call. If a login has expired, stop and give the user the exact command to run.
 
 ---
 
-## Phase 2: Analyze
+## Step 2: Reproduce the Problem
 
-Map the failure:
+See the problem yourself before you explain it. Use the cheapest way that shows the same symptom:
 
-**1. Identify the failure point:**
-Read the stack trace from bottom to top. The last line of YOUR code (not library code) is where to start.
+| The problem is… | Reproduce it by… |
+|---|---|
+| An error or a wrong behaviour in code | Running the failing test or command, or writing the smallest one that fails |
+| A failed job or pipeline | Reading the log of the failed run, then running that one step alone if it is safe |
+| A wrong or surprising number, or an alert | Recomputing that exact number, with the same filters and dates |
 
-**2. Trace data flow:**
-Starting from the failure point, trace backwards:
-- Where did this data come from?
-- What transformations happened to it?
-- Where was it last in a known-good state?
-
-**3. Draw the execution path:**
-```
-[entry point] → [transform A] → [transform B] → [FAILURE POINT] ← investigate here
-```
-
-**4. Check recent changes:**
-Cross-reference the failure point with `git log` — did anyone touch this code recently?
-
-**5. Check environment:**
-- Does it fail in development but not production (or vice versa)?
-- Does it fail for all users or just some?
-- Does it fail consistently or intermittently?
+Never reproduce by writing to production. If you cannot reproduce the problem, say so, and treat every later conclusion as suspected, not proven.
 
 ---
 
-## Phase 3: Hypothesize
+## Step 3: Test the Likely Causes
 
-State 2-3 hypotheses about the root cause. For each:
+Start at the point of failure and trace backwards: where did this value come from, what transformed it, and where was it last correct?
 
 ```
-HYPOTHESIS A: [What you think the root cause is]
-  Evidence for:   [what supports this]
-  Evidence against: [what contradicts this]
-  Test:           [how to verify or falsify this in < 5 minutes]
+[entry point] → [transform A] → [transform B] → [FAILURE POINT] ← start here, go left
 ```
 
-Order hypotheses by likelihood. Present to user and confirm which to test first.
+In a stack trace, start at the last line of the project's own code, not the library's. Compare a case that fails with one that works: another environment, user, date, or segment.
 
-Then test the highest-likelihood hypothesis:
-- Write a reproduction case if possible
-- Add targeted logging/debugging to verify the hypothesis
-- Run the code with the modification
+List the plausible causes, at most three, most likely first:
 
-**If hypothesis is confirmed:** Document the root cause clearly before writing any fix.
-**If hypothesis is falsified:** Move to the next hypothesis. Do not start fixing yet.
+```
+CAUSE A: [what you think is wrong]
+  For:     [evidence that supports it]
+  Against: [evidence that contradicts it]
+  Test:    [the cheapest check that would prove it wrong]
+```
+
+Test the most likely one straight away. Ask the user first only when a test is slow, costly, or risky. If the test rules the cause out, move to the next one. Remove any debugging code you added.
 
 ---
 
-## Phase 4: Implement
+## Step 4: Prove the Root Cause
 
-Only after root cause is confirmed:
+A cause is proven when both of these hold:
 
-1. **Write the minimal fix** — the smallest change that addresses the root cause
-2. **Explain the fix**: "This fixes [root cause] by [mechanism]. The bug was [X] because [Y]."
-3. **Add a test** that would have caught this bug (regression test)
-4. **Check for related instances**: `grep -r "similar_pattern" .` — is this bug present elsewhere?
+- It explains the whole symptom: its size, its timing, and the cases that still work.
+- Removing it makes the symptom disappear, in a test, a rerun, or a recomputed number.
 
-Apply the fix.
+If either one fails, go back to Step 3. If you run out of causes to test, report what you ruled out, what you still suspect, and the evidence that would settle it. Do not fix anything.
 
-Run tests to confirm the fix works and nothing else broke:
-```bash
-# Run relevant tests
-```
+---
+
+## Step 5: Fix, or Explain
+
+**The cause is a bug in code you can change:**
+
+1. Write a test that fails because of the bug.
+2. Write the smallest fix that addresses the root cause.
+3. Run the new test, then the full suite.
+4. Search for the same mistake elsewhere in the repo. Report what you find.
+5. Explain: "This fixes [root cause] by [mechanism]."
+
+**The cause is anything else**, such as unusual data, a setting, an outage, or expected behaviour:
+
+1. Lead with the verdict in one sentence: a real problem, an expected change, or a false alarm.
+2. Explain the cause in a few plain lines, with the actual values.
+3. Give one short check the user can run themselves, and its result. For data, this is one simple query. When a few records cause the problem, include the ids that people outside the database use, such as the external id of a payment.
+4. Propose a next step if one is needed, such as a new threshold. Do not apply it without the user's approval.
 
 ---
 
 ## Log the Learning
 
-Always log what was found:
+Log a proven root cause that could come back:
 
 ```bash
-vague memory-log <kebab-key> "Root cause: [mechanism]. Fix: [what changed]. Watch for: [where else it can appear]." --files <path/to/file> --skill dev-investigate
+vague memory-log <kebab-key> "Root cause: [mechanism]. Fix: [what changed, or none]. Watch for: [where else it can appear]." --files <path/to/file> --skill dev-investigate
 ```
 
 ---
 
 ## Handoff
 
+After a code fix:
+
 > "Root cause confirmed and fixed. Regression test added. Run `/code-review` before landing, or `/dev-ship` if the fix is small and self-contained."
+
+After an explanation:
+
+> "Verdict: [verdict]. Cause: [cause]. You can check it with the [query or command] above."

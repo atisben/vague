@@ -26,7 +26,7 @@ Memory never reads activity. Activity records memory use in one direction only:
 - `memory_read`: a command served memories to an agent. The line holds their `scope/key` names.
 - `memory_write`: `vague memory-log` wrote a memory. The line holds its `scope/key` name.
 
-Neither line holds memory text. Agents never read `activity/`. The one exception is the summary table that `vague status` prints, which `/triage` uses.
+Neither line holds memory text. Agents never read `activity/`.
 
 ## Rules
 

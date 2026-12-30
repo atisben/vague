@@ -13,7 +13,6 @@ from vague.install import (
     MARKER_END,
     MARKER_START,
     Runtime,
-    _build_skill_section,
     _get_guidelines_file,
     _get_instructions_block,
     _install_to_runtime,
@@ -25,7 +24,6 @@ from vague.install import (
     runtimes,
     write_instruction_block,
 )
-from vague.skill_rules import skill_trigger
 
 runner = CliRunner()
 BLOCK = f"{MARKER_START}\nOLD\n{MARKER_END}"
@@ -65,6 +63,8 @@ def fake_assets(tmp_path, monkeypatch):
     agents.mkdir()
     (agents / ".gitkeep").write_text("", encoding="utf-8")
     (agents / "demo-reviewer.md").write_text("---\nname: demo-reviewer\n---\n", encoding="utf-8")
+    (assets / "claude").mkdir()
+    (assets / "claude" / "guidelines.md").write_text("Demo guidelines.\n", encoding="utf-8")
     monkeypatch.setattr("vague.install._get_assets_dir", lambda: assets)
     return assets
 
@@ -161,20 +161,6 @@ class TestWriteInstructionBlock:
         assert "cannot update" in capsys.readouterr().err
 
 
-class TestSkillTrigger:
-    def test_reads_a_trigger_that_spans_lines(self, tmp_path):
-        skill_md = tmp_path / "s" / "SKILL.md"
-        skill_md.parent.mkdir()
-        skill_md.write_text('---\nname: s\ndescription: |\n  Does things. Trigger: "a",\n    "b", "/s".\n---\n')
-        assert skill_trigger(skill_dir=skill_md.parent) == '"a", "b", "/s"'
-
-    def test_no_trigger_returns_none(self, tmp_path):
-        skill_md = tmp_path / "s" / "SKILL.md"
-        skill_md.parent.mkdir()
-        skill_md.write_text("---\nname: s\ndescription: Does things.\n---\n")
-        assert skill_trigger(skill_dir=skill_md.parent) is None
-
-
 class TestInstallToRuntime:
     def test_links_skills_agents_block_and_hooks(self, profile, fake_assets):
         (runtime,) = runtimes()
@@ -183,7 +169,7 @@ class TestInstallToRuntime:
         assert sorted(p.name for p in runtime.skills_dir.iterdir()) == ["alpha", "beta"]
         assert all(p.is_symlink() for p in runtime.skills_dir.iterdir())
         assert [p.name for p in runtime.agents_dir.iterdir()] == ["demo-reviewer.md"]
-        assert "`/alpha`" in runtime.instruction_file.read_text()
+        assert MARKER_START in runtime.instruction_file.read_text()
         assert "log-event" in runtime.settings_file.read_text()
 
     def test_a_runtime_without_agents_or_hooks_gets_neither(self, profile, fake_assets):
@@ -244,7 +230,7 @@ class TestCmdInstall:
         assert result.exit_code == 0, result.output
         content = (work / "CLAUDE.md").read_text()
         assert content == (personal / "CLAUDE.md").read_text()
-        assert "Always explain with a diagram." in content and "`/impeccable`" in content
+        assert "Always explain with a diagram." in content
 
     def test_install_keeps_content_outside_the_fence(self, profile):
         target = profile / "CLAUDE.md"
@@ -252,7 +238,7 @@ class TestCmdInstall:
         runner.invoke(app, ["install", "--runtime", "claude:test"], input="y\n")
         content = target.read_text()
         assert content.startswith("# Header\n\n") and content.endswith("\n\n# Footer\n")
-        assert "OLD" not in content and "## Skill Routing" in content
+        assert "OLD" not in content and "# Working Guidelines" in content
 
 
 class TestCmdUninstall:
@@ -288,27 +274,17 @@ def guidelines_file(tmp_path, monkeypatch):
     return path
 
 
-class TestInstructionsBlockAssembly:
-    def test_block_starts_with_guidelines_then_skill_table(self, guidelines_file):
-        block = _get_instructions_block()
+class TestInstructionsBlock:
+    def test_block_is_the_guidelines_file_and_nothing_else(self, guidelines_file):
+        assert _get_instructions_block() == GUIDELINES_TEXT.strip()
 
-        assert block.startswith(GUIDELINES_TEXT.strip() + "\n\n# vague\n")
-        assert block.index("Always explain with a diagram.") < block.index("## Skill Routing")
-        assert "/dev-ship" in block
-        assert block.endswith("\n")
+    def test_bundled_guidelines_tell_the_agent_to_use_a_matching_skill_first(self):
+        assert "with the Skill tool as your first action" in _get_guidelines_file().read_text()
 
-    def test_bundled_guidelines_file_is_included_verbatim(self):
-        bundled = _get_guidelines_file().read_text().strip()
-        block = _get_instructions_block()
-        assert block.index(bundled) < block.index("# vague")
-
-    def test_missing_guidelines_yields_skill_section_alone(self, tmp_path, monkeypatch):
+    def test_missing_guidelines_fails_instead_of_erasing_the_block(self, tmp_path, monkeypatch):
         monkeypatch.setattr("vague.install._get_guidelines_file", lambda: tmp_path / "absent.md")
-
-        block = _get_instructions_block()
-
-        assert block == _build_skill_section()
-        assert block.startswith("# vague")
+        with pytest.raises(FileNotFoundError):
+            _get_instructions_block()
 
 
 def _read(path):

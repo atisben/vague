@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import unicodedata
 from datetime import UTC, date, datetime
 from pathlib import Path
 
@@ -91,6 +92,23 @@ def test_scan_flags_missing_template_sections(vault):
     assert "missing-sections" in _note(scan(vault=vault.root, today=TODAY), "Short").issues
 
 
+@pytest.mark.parametrize("headings", [
+    ("# Next actions", "# references"),
+    ("## Next Actions", "## References"),
+])
+def test_scan_accepts_template_sections_in_any_case_and_level(vault, headings):
+    text = GOOD_NOTE.format(title="Loose", body="Some text.")
+    text = text.replace("# Next Actions", headings[0]).replace("# References", headings[1])
+    vault("6. Atomic Notes/Loose.md", text)
+    assert _note(scan(vault=vault.root, today=TODAY), "Loose").issues == []
+
+
+def test_scan_flags_section_name_that_is_not_a_heading(vault):
+    text = GOOD_NOTE.format(title="Prose", body="Some text.").replace("# Next Actions", "Next Actions")
+    vault("6. Atomic Notes/Prose.md", text)
+    assert "missing-sections" in _note(scan(vault=vault.root, today=TODAY), "Prose").issues
+
+
 def test_scan_counts_inbound_wikilinks_in_every_form(vault):
     vault("6. Atomic Notes/Target.md")
     vault("6. Atomic Notes/A.md", body="see [[Target]]")
@@ -98,6 +116,15 @@ def test_scan_counts_inbound_wikilinks_in_every_form(vault):
     report = scan(vault=vault.root, today=TODAY)
     assert _note(report, "Target").inbound == 2
     assert _note(report, "A").inbound == 0
+
+
+@pytest.mark.parametrize(("file_form", "link_form"), [("NFD", "NFC"), ("NFC", "NFD")])
+def test_scan_counts_links_to_accented_titles_in_either_unicode_form(vault, file_form, link_form):
+    title = "Intégration du PAR"
+    vault(f"6. Atomic Notes/{unicodedata.normalize(file_form, title)}.md")
+    vault("6. Atomic Notes/A.md", body=f"See [[{unicodedata.normalize(link_form, title)}]].")
+    inbound = {unicodedata.normalize("NFC", n.title): n.inbound for n in scan(vault=vault.root, today=TODAY).notes}
+    assert inbound == {title: 1, "A": 0}
 
 
 def test_scan_ignores_links_from_archived_notes(vault):

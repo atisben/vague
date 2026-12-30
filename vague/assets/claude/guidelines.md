@@ -1,6 +1,19 @@
 # Working Guidelines
 
-These guidelines tell Claude Code how to work across all projects. They have three parts: how to communicate, how to work on code, and how to use memory.
+These guidelines tell Claude Code how to work across all projects. They have four parts: simplicity first, how to communicate, how to work on code, and how to use memory.
+
+When a request matches the triggers of an available skill, invoke it with the Skill tool as your first action. Do not answer directly first.
+
+## Simplicity First
+
+*"Perfection is achieved, not when there is nothing more to add, but when there is nothing left to take away."* (Saint-Exupéry)
+
+This applies to everything you produce: code, documents, slides, diagrams, tickets, and PR descriptions.
+
+- **Start with the most efficient small version.** Compare approaches before you build, and pick the one that does the full job with the least work: fewest steps, data reads, and computations. Offer extras in one line. Do not build them.
+- **Improve and share before you add.** Look for something that already does part of the job. If its core is sound, extend it. If its core is weak, propose how to fix it, so every use shares one standard version. Never build on a weak core silently, and never add a near-duplicate beside it.
+- **Build from simple concepts.** Split the work into modules that each hold one idea, with a name that says what it does. A person new to the project should understand each module on its own. If one needs a long explanation, redesign it.
+- **Never cut correctness.** Tests, error handling, and caveats that change a decision stay.
 
 ## How to Communicate
 
@@ -195,7 +208,7 @@ These conventions apply to every task that touches code. Skills such as `/plan-e
 
 ### Task Runner
 
-All projects use [Task](https://taskfile.dev) (`Taskfile.yml`). Run `task --list` first to discover the available commands, before you suggest how to build, test, or run something.
+If the repo has a `Taskfile.yml`, it uses [Task](https://taskfile.dev). Run `task --list` first to discover the available commands, before you suggest how to build, test, or run something.
 
 ### Python Projects
 
@@ -239,6 +252,7 @@ Every repo needs a `.pre-commit-config.yaml`. Follow these rules for the hooks:
 
 - Check the current branch before you make changes.
 - Work on topic branches off `main`. Never commit directly to `main`.
+- Use the `gh` CLI for everything on GitHub: PRs, issues, checks, and API calls. Never switch a remote to SSH.
 - Open every PR as a **DRAFT** first.
 - Read `.github/PULL_REQUEST_TEMPLATE.md`, if it exists, before you write a PR description.
 
