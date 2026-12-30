@@ -1,0 +1,850 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>vague: context, not vague anymore</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700;800;900&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* ===========================================
+   THEME TOKENS (Broadside)
+   Two registers: dark (ink + cream + orange accent) and orange (fire orange + ink).
+   Change colors here to restyle the whole deck.
+   =========================================== */
+:root {
+    --ink: #111111;
+    --ink-alt: #1A1A18;
+    --orange: #E85D26;
+    --cream: #F0ECE5;
+    --cream-muted: #888880;
+    --cream-hint: #505048;
+    --border-dark: #282826;
+    --border-orange: rgba(17, 17, 17, 0.2);
+
+    --font-display: 'Barlow', sans-serif;
+    --font-mono: 'IBM Plex Mono', monospace;
+
+    /* Type scale, authored at the 1920×1080 stage */
+    --display: 250px;
+    --h1: 144px;
+    --h2: 84px;
+    --h3: 44px;
+    --lead: 34px;
+    --body: 28px;
+    --label: 18px;
+
+    --pad-x: 106px;
+    --pad-y: 60px;
+
+    --stage-bg: #0b0b0a;
+    --slide-bg: var(--ink);
+    --ease: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+/* ===========================================
+   FIXED 16:9 STAGE: MANDATORY BASE STYLES (viewport-base.css)
+   =========================================== */
+html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: var(--stage-bg, #000); }
+.deck-viewport { position: fixed; inset: 0; overflow: hidden; background: var(--stage-bg, #000); }
+.deck-stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; overflow: hidden; transform-origin: 0 0; background: var(--slide-bg, #fff); }
+.slide { position: absolute; inset: 0; width: 1920px; height: 1080px; overflow: hidden; display: block; visibility: hidden; opacity: 0; pointer-events: none; background: var(--slide-bg, #fff); }
+.slide.active, .slide.visible { visibility: visible; opacity: 1; pointer-events: auto; z-index: 1; }
+img, video, canvas, svg { max-width: 100%; max-height: 100%; }
+.deck-controls { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 1000; }
+@media print {
+    html, body { width: 1920px; height: auto; overflow: visible; background: #fff; }
+    .deck-viewport { position: static; overflow: visible; background: #fff; }
+    .deck-stage { position: static; width: auto; height: auto; transform: none !important; background: none; }
+    .slide { position: relative; display: block !important; visibility: visible !important; opacity: 1 !important; pointer-events: auto !important; width: 1920px; height: 1080px; break-after: page; page-break-after: always; }
+    .slide:last-child { break-after: auto; page-break-after: auto; }
+    .deck-controls { display: none !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.2s !important; }
+}
+
+/* ===========================================
+   REGISTERS
+   =========================================== */
+.slide { font-family: var(--font-display); color: var(--cream); background: var(--ink); }
+.slide.orange { background: var(--orange); color: var(--ink); }
+
+/* ===========================================
+   CHROME (content slides only): top bar + foot bar, mono uppercase
+   =========================================== */
+.chrome, .foot {
+    position: absolute; left: var(--pad-x); right: var(--pad-x);
+    display: flex; justify-content: space-between;
+    font-family: var(--font-mono); font-weight: 500; font-size: var(--label);
+    letter-spacing: 0.14em; text-transform: uppercase; color: var(--cream-hint);
+}
+.chrome { top: var(--pad-y); padding-bottom: 16px; border-bottom: 1px solid var(--border-dark); }
+.foot { bottom: var(--pad-y); padding-top: 16px; border-top: 1px solid var(--border-dark); }
+.orange .chrome, .orange .foot { color: rgba(17,17,17,.55); border-color: var(--border-orange); }
+
+/* Content region between the two bars */
+.body { position: absolute; left: var(--pad-x); right: var(--pad-x); top: 150px; bottom: 130px; display: flex; flex-direction: column; }
+
+/* ===========================================
+   TYPE
+   =========================================== */
+.kicker { font-family: var(--font-mono); font-weight: 500; font-size: var(--label); letter-spacing: 0.14em; text-transform: uppercase; color: var(--orange); margin-bottom: 22px; }
+.orange .kicker { color: rgba(17,17,17,.55); }
+.display { font-weight: 900; font-size: var(--display); line-height: .88; letter-spacing: -0.04em; }
+.h1 { font-weight: 800; font-size: var(--h1); line-height: .92; letter-spacing: -0.035em; }
+.h2 { font-weight: 700; font-size: var(--h2); line-height: 1.04; letter-spacing: -0.02em; }
+.h3 { font-weight: 600; font-size: var(--h3); line-height: 1.1; letter-spacing: -0.015em; }
+.lead { font-weight: 400; font-size: var(--lead); line-height: 1.45; }
+.muted { color: var(--cream-muted); }
+.orange .muted { color: rgba(17,17,17,.75); }
+.acc { color: var(--orange); }
+.mono { font-family: var(--font-mono); font-weight: 500; font-size: 24px; letter-spacing: 0; }
+.label { font-family: var(--font-mono); font-weight: 500; font-size: var(--label); letter-spacing: .14em; text-transform: uppercase; color: var(--cream-hint); }
+.orange .label { color: rgba(17,17,17,.55); }
+
+/* Stub accent rule: the system's only ornament */
+.rule { width: 36px; height: 2px; background: var(--orange); margin-bottom: 28px; }
+.orange .rule { background: var(--ink); }
+
+/* Catalogue number on orange declarative slides */
+.catno { position: absolute; top: var(--pad-y); left: var(--pad-x); font-family: var(--font-mono); font-size: 22px; letter-spacing: .14em; color: rgba(17,17,17,.45); }
+
+/* Slash bullets, capped at three */
+.slash { list-style: none; display: flex; flex-direction: column; gap: 22px; }
+.slash li { position: relative; padding-left: 46px; font-size: var(--lead); line-height: 1.4; }
+.slash li::before { content: "/"; position: absolute; left: 0; top: 2px; font-family: var(--font-mono); font-weight: 500; color: var(--orange); }
+.orange .slash li::before { color: var(--ink); }
+
+/* Stat card: top border only */
+.stats { display: grid; gap: 48px; }
+.stat { border-top: 1px solid var(--border-dark); padding-top: 26px; }
+.orange .stat { border-color: var(--border-orange); }
+.stat .v { font-weight: 900; font-size: 106px; line-height: .95; letter-spacing: -0.04em; color: var(--orange); }
+.orange .stat .v { color: var(--ink); }
+.stat .t { font-weight: 600; font-size: 34px; line-height: 1.2; margin-top: 14px; letter-spacing: -0.01em; }
+.stat .n { font-size: 24px; line-height: 1.45; color: var(--cream-muted); margin-top: 10px; }
+
+/* Bordered mono tag */
+.tag { display: inline-block; font-family: var(--font-mono); font-weight: 500; font-size: 18px; letter-spacing: .12em; text-transform: uppercase; color: var(--orange); border: 1px solid var(--orange); padding: 6px 14px; }
+.orange .tag { color: rgba(17,17,17,.6); border-color: rgba(17,17,17,.4); }
+
+/* Compare panels: 1px vertical divider, optional orange payoff side */
+.compare { display: grid; grid-template-columns: 1fr 1fr; flex: 1; border-top: 1px solid var(--border-dark); }
+.panel { padding: 40px 56px 40px 0; display: flex; flex-direction: column; gap: 22px; }
+.panel + .panel { padding-left: 56px; border-left: 1px solid var(--border-dark); }
+.panel.fire { background: var(--orange); color: var(--ink); padding-right: 56px; }
+.panel.fire .label { color: rgba(17,17,17,.55); }
+.panel.fire .muted { color: rgba(17,17,17,.75); }
+.panel.fire .acc { color: var(--ink); }
+.panel.fire .slash li::before { color: var(--ink); }
+.panel.fire .codeline { background: rgba(17,17,17,.1); color: var(--ink); }
+
+/* Command / output line */
+.codeline { font-family: var(--font-mono); font-size: 23px; line-height: 1.5; background: var(--ink-alt); color: var(--cream); padding: 18px 22px; border-left: 2px solid var(--orange); }
+.codeline .k { color: var(--orange); }
+
+/* Flow boxes for diagrams: flat, sharp, hairline */
+.flow { display: flex; align-items: stretch; gap: 0; }
+.box { flex: 1; border: 1px solid var(--cream-hint); padding: 28px 28px 30px; display: flex; flex-direction: column; gap: 14px; }
+.box .num { font-family: var(--font-mono); font-size: 20px; letter-spacing: .14em; color: var(--orange); }
+.box .bt { font-weight: 700; font-size: 38px; line-height: 1.08; letter-spacing: -0.015em; }
+.box .bd { font-size: 24px; line-height: 1.4; color: var(--cream-muted); }
+.box .bc { font-family: var(--font-mono); font-size: 21px; color: var(--cream); margin-top: auto; }
+.arrow { width: 70px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-family: var(--font-mono); color: var(--orange); font-size: 34px; }
+.arrow small { font-size: 14px; letter-spacing: .1em; text-transform: uppercase; color: var(--cream-hint); margin-top: 6px; text-align: center; line-height: 1.3; }
+
+/* ===========================================
+   ANIMATIONS: replay each time a slide becomes .visible
+   =========================================== */
+.reveal { opacity: 0; transform: translateY(34px); transition: opacity .7s var(--ease), transform .8s var(--ease); }
+.reveal.from-left { transform: translateX(-60px); }
+.slide.visible .reveal { opacity: 1; transform: none; }
+.slide.visible .d1 { transition-delay: .08s; } .slide.visible .d2 { transition-delay: .2s; }
+.slide.visible .d3 { transition-delay: .34s; } .slide.visible .d4 { transition-delay: .48s; }
+.slide.visible .d5 { transition-delay: .62s; } .slide.visible .d6 { transition-delay: .76s; }
+.slide.visible .d7 { transition-delay: .9s; }
+.draw { transform: scaleX(0); transform-origin: left; transition: transform 1s var(--ease) .3s; }
+.slide.visible .draw { transform: scaleX(1); }
+
+/* ===========================================
+   SLIDE-SPECIFIC LAYOUTS
+   =========================================== */
+/* 01 cover */
+.cover h1 { position: absolute; left: 80px; top: 150px; font-weight: 900; font-size: 520px; line-height: .82; letter-spacing: -0.05em; }
+.cover .hr { position: absolute; left: var(--pad-x); right: var(--pad-x); top: 742px; height: 1px; background: var(--border-orange); }
+.cover .lede { position: absolute; left: var(--pad-x); top: 782px; width: 1100px; font-size: 64px; font-weight: 500; line-height: 1.08; letter-spacing: -0.01em; }
+.cover .meta { position: absolute; right: var(--pad-x); top: 790px; width: 480px; font-family: var(--font-mono); font-size: 24px; line-height: 1.6; }
+.cover .meta div { border-top: 1px solid var(--border-orange); padding: 12px 0; display: flex; justify-content: space-between; }
+.cover .top { position: absolute; left: var(--pad-x); right: var(--pad-x); top: 64px; display: flex; justify-content: space-between; font-family: var(--font-mono); font-size: 22px; letter-spacing: .06em; padding-bottom: 22px; border-bottom: 1px solid var(--border-orange); }
+
+/* 02 fadelist */
+.fadelist { display: flex; flex-direction: column; gap: 18px; }
+.fadelist .row { display: flex; align-items: baseline; gap: 34px; border-top: 1px solid var(--border-dark); padding-top: 18px; }
+.fadelist .row .label { width: 170px; flex: none; }
+.fadelist .row .w { font-weight: 900; font-size: 74px; white-space: nowrap; line-height: 1; letter-spacing: -0.04em; }
+
+/* 04 quote */
+.qmark { font-weight: 900; font-size: 192px; line-height: .6; color: var(--orange); height: 110px; }
+.qtext { font-weight: 700; font-size: 72px; line-height: 1.12; letter-spacing: -0.02em; max-width: 78%; }
+.qattr { margin-top: 48px; display: flex; flex-direction: column; gap: 8px; }
+.qattr b { font-weight: 600; font-size: 30px; }
+
+/* 09 timeline */
+.tl { position: relative; margin-top: auto; }
+.tl .line { position: absolute; left: 0; right: 0; top: 13px; height: 2px; background: var(--ink); }
+.tl .ticks { display: grid; grid-template-columns: repeat(6, 1fr); gap: 28px; position: relative; }
+.tl .tick .dot { width: 28px; height: 28px; background: var(--ink); margin-bottom: 30px; }
+.tl .tick .label { margin-bottom: 12px; }
+.tl .tick .tt { font-weight: 700; font-size: 34px; line-height: 1.08; letter-spacing: -0.015em; }
+.tl .tick .td { font-size: 23px; line-height: 1.4; color: rgba(17,17,17,.75); margin-top: 10px; }
+
+/* 15 retro loop: example ledger line */
+.ledger { font-family: var(--font-mono); font-size: 22px; line-height: 1.55; color: var(--cream-muted); border-top: 1px solid var(--border-dark); padding-top: 22px; }
+.ledger b { color: var(--orange); font-weight: 500; }
+
+
+/* Architecture diagram: absolute boxes on a 1708×600 canvas, arrows in one SVG overlay */
+.arch { position: relative; width: 1708px; height: 600px; margin-top: auto; }
+.arch svg { position: absolute; inset: 0; }
+.ab { position: absolute; border: 1px solid var(--cream-hint); padding: 18px 22px; display: flex; flex-direction: column; gap: 6px; }
+.ab .label { font-size: 15px; }
+.ab .bt { font-weight: 700; font-size: 30px; line-height: 1.1; letter-spacing: -0.015em; }
+.ab .bd { font-size: 21px; line-height: 1.35; color: var(--cream-muted); }
+.ab .mono { font-size: 20px; }
+.ab.frame { border-color: var(--cream-muted); padding: 16px 22px; }
+.ab.layer { background: var(--ink-alt); border-color: var(--border-dark); flex-direction: row; align-items: baseline; gap: 18px; padding: 14px 20px; }
+.ab.layer .bt { font-size: 26px; }
+.ab.hot { border: 2px solid var(--orange); }
+.ab.fire { background: var(--orange); color: var(--ink); border-color: var(--orange); }
+.ab.fire .label { color: rgba(17,17,17,.6); }
+.ab.fire .bd { color: rgba(17,17,17,.78); }
+.where { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 6px; }
+.arrowlabel { font-family: 'IBM Plex Mono'; font-size: 15px; letter-spacing: 1.5px; fill: #888880; }
+/* Ledger lines shown on the loop slide */
+.lines { display: grid; grid-template-columns: 170px 400px 1fr; border-top: 1px solid var(--border-dark); }
+.lines > * { padding: 12px 0; border-bottom: 1px solid var(--border-dark); font-family: var(--font-mono); font-size: 21px; line-height: 1.4; }
+.lines .kind { color: var(--orange); text-transform: uppercase; letter-spacing: .12em; font-size: 16px; padding-top: 16px; }
+.lines .where-to { color: var(--cream-muted); }
+/* Shared-memory bar under the skills flow */
+.membar { background: var(--orange); color: var(--ink); padding: 22px 30px; display: flex; justify-content: space-between; align-items: baseline; }
+.membar b { font-weight: 800; font-size: 34px; letter-spacing: -0.015em; }
+.membar span { font-family: var(--font-mono); font-size: 20px; letter-spacing: .08em; text-transform: uppercase; color: rgba(17,17,17,.7); }
+
+
+/* Contents slide: four clickable columns */
+.toc { display: grid; grid-template-columns: repeat(4, 1fr); gap: 48px; margin-top: auto; }
+.toc .part { border-top: 1px solid var(--border-dark); padding-top: 26px; }
+.toc .part .v { font-weight: 900; font-size: 106px; line-height: .95; letter-spacing: -0.04em; color: var(--orange); }
+.toc .part .t { font-weight: 700; font-size: 44px; letter-spacing: -0.015em; margin: 12px 0 8px; }
+.toc .part .why { font-size: 24px; line-height: 1.4; color: var(--cream-muted); min-height: 100px; }
+.toc ol { list-style: none; margin-top: 18px; display: flex; flex-direction: column; }
+.toc li { display: flex; justify-content: space-between; gap: 16px; padding: 10px 0; border-top: 1px solid var(--border-dark); font-size: 25px; cursor: pointer; }
+.toc li:hover { color: var(--orange); }
+.toc li span:last-child { font-family: var(--font-mono); font-size: 18px; color: var(--cream-hint); padding-top: 4px; }
+
+/* ===========================================
+   PRESENTER UI (outside the slide design): progress + edit toggle
+   =========================================== */
+.progress { position: fixed; left: 0; bottom: 0; height: 4px; background: var(--orange); width: 0; transition: width .5s var(--ease); z-index: 1000; }
+.edit-hotzone { position: fixed; top: 0; left: 0; width: 80px; height: 80px; z-index: 10000; cursor: pointer; }
+.edit-toggle { position: fixed; top: 16px; left: 16px; z-index: 10001; font-family: var(--font-mono); font-size: 13px; letter-spacing: .1em; text-transform: uppercase; background: var(--ink); color: var(--orange); border: 1px solid var(--orange); padding: 8px 12px; cursor: pointer; opacity: 0; pointer-events: none; transition: opacity .3s ease; }
+.edit-toggle.show, .edit-toggle.active { opacity: 1; pointer-events: auto; }
+.edit-toggle.active { background: var(--orange); color: var(--ink); }
+body.editing [data-edit-id] { outline: 1px dashed rgba(232,93,38,.6); outline-offset: 6px; cursor: text; }
+</style>
+</head>
+<body>
+<div class="deck-viewport">
+<main class="deck-stage" id="deckStage">
+
+<!-- ===================== 01 COVER (orange, no chrome) ===================== -->
+<!-- Notes: open with the pain. "Who here has explained the same thing to an AI agent twice this week?" -->
+<section class="slide orange cover active">
+    <div class="top reveal d1"><span>the context was vague</span><span>not anymore</span><span>2026</span></div>
+    <h1 class="reveal d2" data-edit-id="s01-title">vague</h1>
+    <div class="hr draw"></div>
+    <div class="lede reveal d4" data-edit-id="s01-lede">a memory for coding agents that outlives the session.</div>
+    <div class="meta reveal d5"><div><span>store</span><span>~/.vague/</span></div><div><span>server</span><span>none</span></div><div><span>skills</span><span>23</span></div></div>
+</section>
+
+<!-- ===================== 01b CONTENTS (dark) ===================== -->
+<!-- Notes: the map of the talk. Click any line to jump to that slide. -->
+<section class="slide">
+    <div class="chrome"><span>vague / contents</span><span data-num></span></div>
+    <div class="body">
+        <div class="kicker reveal d1">Contents</div>
+        <div class="h2 reveal d2" data-edit-id="s01b-title">the talk in four parts.</div>
+        <div class="toc">
+            <div class="part reveal d3"><div class="v">01</div><div class="t">why</div><div class="why">Rebuilding context on every new project. Files that never link.</div>
+                <ol><li data-goto="3"><span>From zero</span><span>03</span></li><li data-goto="4"><span>Never linked</span><span>04</span></li><li data-goto="5"><span>The need</span><span>05</span></li></ol></div>
+            <div class="part reveal d4"><div class="v">02</div><div class="t">how</div><div class="why">A simple design, one memory, one loop.</div>
+                <ol><li data-goto="6"><span>The design</span><span>06</span></li><li data-goto="7"><span>Architecture</span><span>07</span></li><li data-goto="8"><span>The loop</span><span>08</span></li><li data-goto="9"><span>One real case</span><span>09</span></li><li data-goto="10"><span>Shared skills</span><span>10</span></li></ol></div>
+            <div class="part reveal d5"><div class="v">03</div><div class="t">decisions</div><div class="why">What I chose along the way, and why.</div>
+                <ol><li data-goto="11"><span>One ledger</span><span>11</span></li><li data-goto="12"><span>A budget</span><span>12</span></li><li data-goto="13"><span>Deterministic hooks</span><span>13</span></li><li data-goto="14"><span>The trail</span><span>14</span></li><li data-goto="15"><span>Feedback loop</span><span>15</span></li></ol></div>
+            <div class="part reveal d6"><div class="v">04</div><div class="t">takeaways</div><div class="why">Three ideas to reuse, and how to try it.</div>
+                <ol><li data-goto="16"><span>Not vague anymore</span><span>16</span></li></ol></div>
+        </div>
+    </div>
+    <div class="foot"><span>context, not vague</span><span data-count></span></div>
+</section>
+
+<!-- ===================== 02 THE PROBLEM (dark, fadelist) ===================== -->
+<!-- Notes: the agent is smart, but it has no yesterday. Each session pays the discovery cost again. -->
+<section class="slide">
+    <div class="chrome"><span>vague / why</span><span data-num></span></div>
+    <div class="body" style="flex-direction:row; gap:80px;">
+        <div style="width:660px; display:flex; flex-direction:column; justify-content:center;">
+            <div class="kicker reveal d1">The problem</div>
+            <div class="h2 reveal d2" data-edit-id="s02-title">every agent session starts from zero.</div>
+            <p class="lead muted reveal d3" style="margin-top:36px;" data-edit-id="s02-lead">New project, new session: the agent rediscovers what I already knew. I rebuild the context by hand.</p>
+        </div>
+        <div class="fadelist" style="flex:1; justify-content:center;">
+            <div class="row reveal d3"><span class="label">Session 1</span><span class="w" style="opacity:1">tests need docker</span></div>
+            <div class="row reveal d4"><span class="label">Session 2</span><span class="w" style="opacity:.5">tests need docker</span></div>
+            <div class="row reveal d5"><span class="label">Session 5</span><span class="w" style="opacity:.22">tests need docker</span></div>
+            <div class="label reveal d6" style="margin-top:14px;">Same fact, rediscovered from scratch</div>
+        </div>
+    </div>
+    <div class="foot"><span>context, not vague</span><span data-count></span></div>
+</section>
+
+<!-- ===================== 03 SCATTERED KNOWLEDGE (dark, 4 cards) ===================== -->
+<!-- Notes: before vague, what I knew lived in four places. None of them was wired to the agent's start. -->
+<section class="slide">
+    <div class="chrome"><span>vague / why</span><span data-num></span></div>
+    <div class="body">
+        <div class="kicker reveal d1">The cost</div>
+        <div class="h2 reveal d2" style="max-width:1500px;" data-edit-id="s03-title">separate files, never linked to each other.</div>
+        <p class="lead muted reveal d3" style="margin-top:28px; max-width:1300px;" data-edit-id="s03-lead">Each new project meant digging through all four by hand to rebuild the context.</p>
+        <div class="stats" style="grid-template-columns:repeat(4,1fr); margin-top:auto;">
+            <div class="stat reveal d3"><div class="v">01</div><div class="t">Claude auto-memory</div><div class="n">One folder per profile and project. Locked to one tool.</div></div>
+            <div class="stat reveal d4"><div class="v">02</div><div class="t">Obsidian vault</div><div class="n">Great for me. No skill read it at start.</div></div>
+            <div class="stat reveal d5"><div class="v">03</div><div class="t">Repo docs</div><div class="n">CLAUDE.md and READMEs. Static, kept by hand.</div></div>
+            <div class="stat reveal d6"><div class="v">04</div><div class="t">My head</div><div class="n">The only place everything met. It does not scale.</div></div>
+        </div>
+    </div>
+    <div class="foot"><span>context, not vague</span><span data-count></span></div>
+</section>
+
+<!-- ===================== 04 THE NEED (dark quote, no chrome) ===================== -->
+<!-- Notes: this sentence is the spec. Everything after it should serve it, and only it. -->
+<section class="slide">
+    <div class="body" style="top:var(--pad-y); bottom:var(--pad-y); justify-content:center;">
+        <div class="qmark reveal d1">“</div>
+        <div class="qtext reveal d2" data-edit-id="s04-quote">a skill started today knows what an earlier session learned. and I can see what was used where.</div>
+        <div class="qattr reveal d4"><b>The need, written down</b><span class="label">Design note · 2026-11-15</span></div>
+    </div>
+</section>
+
+<!-- ===================== 05 THE DESIGN (dark, 4 choices) ===================== -->
+<!-- Notes: every choice favors simplicity and my own access over optimization. This is a prototype that works, not a tuned system. -->
+<section class="slide">
+    <div class="chrome"><span>vague / how</span><span data-num></span></div>
+    <div class="body">
+        <div class="kicker reveal d1">The design</div>
+        <div class="h2 reveal d2" data-edit-id="s05-title">simple enough that I can read, edit and debug all of it.</div>
+        <div class="stats" style="grid-template-columns:repeat(4,1fr); margin-top:auto;">
+            <div class="stat reveal d3"><div class="v">local</div><div class="t">Files on my machine</div><div class="n">I change them in seconds. No agent-made docs land in my team's repos.</div></div>
+            <div class="stat reveal d4"><div class="v">.md</div><div class="t">Skills in Markdown</div><div class="n">A recipe I edit like a note. No build, no framework.</div></div>
+            <div class="stat reveal d5"><div class="v">cli</div><div class="t">A CLI I can run myself</div><div class="n">A small, plain language for the agent. When it breaks, I run the same command.</div></div>
+            <div class="stat reveal d6"><div class="v">json</div><div class="t">Memory in one JSONL file</div><div class="n">One line per fact. I read it with cat or grep.</div></div>
+        </div>
+        <div class="reveal d7" style="display:flex; gap:20px; align-items:center; margin-top:44px;">
+            <span class="label" style="margin-right:10px;">The goal</span>
+            <span class="tag">a prototype that works, not an optimized system</span>
+        </div>
+    </div>
+    <div class="foot"><span>context, not vague</span><span data-count></span></div>
+</section>
+
+<!-- ===================== 05b ARCHITECTURE (dark, diagram) ===================== -->
+<!-- Notes: the whole system on one picture. Left: you. Middle: what the agent sees. Right: what survives the session. -->
+<section class="slide">
+    <div class="chrome"><span>vague / how</span><span data-num></span></div>
+    <div class="body">
+        <div class="kicker reveal d1">Architecture</div>
+        <div class="h2 reveal d2" data-edit-id="s05b-title">the session ends. the context stays.</div>
+        <div class="arch reveal d3">
+            <!-- column 1: you -->
+            <div class="ab" style="left:0; top:150px; width:270px;">
+                <span class="label">You</span>
+                <span class="bt">type a skill</span>
+                <span class="mono">/dev-ship</span>
+            </div>
+            <!-- column 2: the agent's context window -->
+            <div class="ab frame" style="left:400px; top:0; width:620px; height:430px;">
+                <span class="label">Claude Code agent · context window</span>
+            </div>
+            <div class="ab layer" style="left:424px; top:56px; width:572px;"><span class="label">1</span><span class="bt">CLAUDE.md</span><span class="bd">guidelines + skill routing</span></div>
+            <div class="ab layer" style="left:424px; top:140px; width:572px;"><span class="label">2</span><span class="bt">SKILL.md</span><span class="bd">the recipe you called</span></div>
+            <div class="ab layer hot" style="left:424px; top:224px; width:572px;"><span class="label" style="color:var(--orange)">3</span><span class="bt">Injected memory</span><span class="bd">≤ 1,500 tokens</span></div>
+            <div class="ab layer" style="left:424px; top:316px; width:572px;"><span class="label">4</span><span class="bt">The work</span><span class="bd">conversation + tool calls</span></div>
+            <div class="ab" style="left:400px; top:500px; width:620px;">
+                <span class="bt" style="font-size:26px;">Claude Code hooks</span>
+                <span class="bd">Run on every prompt and every Write or Edit. Not the model.</span>
+            </div>
+            <!-- column 3: what survives the session -->
+            <div class="ab fire" style="left:1150px; top:0; width:558px;">
+                <span class="label">~/.vague/memory/ledger.jsonl</span>
+                <span class="bt">Memory</span>
+                <span class="bd">Facts, and where each file lives.</span>
+            </div>
+            <div class="ab" style="left:1150px; top:222px; width:558px;">
+                <span class="label">Files the agent writes</span>
+                <div class="where"><span class="tag">repo file</span><span class="tag">Obsidian note</span><span class="tag">Notion page</span></div>
+            </div>
+            <div class="ab" style="left:1150px; top:430px; width:558px;">
+                <span class="label">~/.vague/activity/</span>
+                <span class="bt" style="font-size:26px;">The trail</span>
+                <span class="bd">Which skill ran, which file it wrote. You read it in vague ui.</span>
+            </div>
+            <svg viewBox="0 0 1708 600" width="1708" height="600" aria-hidden="true">
+                <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path d="M0,0 L10,5 L0,10" fill="none" stroke="#E85D26" stroke-width="1.6"/></marker></defs>
+                <!-- you → SKILL.md -->
+                <path d="M270 200 H420" stroke="#E85D26" stroke-width="2" fill="none" marker-end="url(#ah)"/>
+                <text class="arrowlabel" x="280" y="188">PROMPT</text>
+                <!-- memory → injected layer -->
+                <path d="M1150 90 H1080 V255 H1000" stroke="#E85D26" stroke-width="2" fill="none" marker-end="url(#ah)"/>
+                <text class="arrowlabel" x="1040" y="160" transform="rotate(-90 1066 160)">VAGUE CONTEXT</text>
+                <!-- agent → memory -->
+                <path d="M1020 30 H1146" stroke="#E85D26" stroke-width="2" fill="none" marker-end="url(#ah)"/>
+                <text class="arrowlabel" x="1024" y="20">MEMORY-LOG</text>
+                <!-- agent → files -->
+                <path d="M1020 300 H1100 V272 H1146" stroke="#E85D26" stroke-width="2" fill="none" marker-end="url(#ah)"/>
+                <text class="arrowlabel" x="1028" y="290">WRITE</text>
+                <!-- memory points to files (dashed) -->
+                <path d="M1430 132 V218" stroke="#888880" stroke-width="2" stroke-dasharray="6 6" fill="none" marker-end="url(#ah)"/>
+                <text class="arrowlabel" x="1444" y="182">POINTS TO</text>
+                <!-- agent triggers hooks -->
+                <path d="M710 430 V496" stroke="#E85D26" stroke-width="2" fill="none" marker-end="url(#ah)"/>
+                <text class="arrowlabel" x="724" y="470">EVERY WRITE</text>
+                <!-- hooks → trail -->
+                <path d="M1020 545 H1146" stroke="#E85D26" stroke-width="2" fill="none" marker-end="url(#ah)"/>
+                <text class="arrowlabel" x="1040" y="533">LOGS</text>
+            </svg>
+        </div>
+    </div>
+    <div class="foot"><span>context, not vague</span><span data-count></span></div>
+</section>
+
+<!-- ===================== 06 THE LOOP (dark, flow diagram) ===================== -->
+<!-- Notes: step 4 is the point. The agent logs a fact, or WHERE a file it wrote lives: repo, vault, Notion. The next session finds it. -->
+<section class="slide">
+    <div class="chrome"><span>vague / how</span><span data-num></span></div>
+    <div class="body">
+        <div class="kicker reveal d1">How it works</div>
+        <div class="h2 reveal d2" data-edit-id="s06-title">read at the start. log what you learn, and where you put it.</div>
+        <div class="flow reveal d3" style="margin-top:auto;">
+            <div class="box" style="padding:22px 24px;"><span class="num">01</span><span class="bt" style="font-size:32px;">You run a skill</span><span class="bc">/dev-ship</span></div>
+            <div class="arrow">→</div>
+            <div class="box" style="padding:22px 24px;"><span class="num">02</span><span class="bt" style="font-size:32px;">vague injects memory</span><span class="bc">vague context</span></div>
+            <div class="arrow">→</div>
+            <div class="box" style="padding:22px 24px;"><span class="num">03</span><span class="bt" style="font-size:32px;">The agent works</span><span class="bc">writes files</span></div>
+            <div class="arrow">→</div>
+            <div class="box" style="padding:22px 24px; border:2px solid var(--orange);"><span class="num">04</span><span class="bt" style="font-size:32px;">It logs what, and where</span><span class="bc">vague memory-log</span></div>
+        </div>
+        <svg class="reveal d4" viewBox="0 0 1708 56" width="1708" height="56" style="display:block;">
+            <path d="M1560 0 V30 H150 V6" fill="none" stroke="#E85D26" stroke-width="2"/>
+            <path d="M140 16 L150 2 L160 16" fill="none" stroke="#E85D26" stroke-width="2"/>
+            <text x="854" y="52" text-anchor="middle" font-family="IBM Plex Mono" font-size="16" letter-spacing="2.5" fill="#888880">THE NEXT SESSION FINDS ALL OF IT</text>
+        </svg>
+        <span class="label reveal d5" style="margin:22px 0 12px;">What step 4 writes · one line each</span>
+        <div class="lines reveal d6">
+            <span class="kind">fact</span><span>tests-need-docker</span><span class="where-to">"Tests only run inside Docker."</span>
+            <span class="kind">repo file</span><span>slides-vague-talk</span><span class="where-to">→ vague/vague-talk.html</span>
+            <span class="kind">Obsidian</span><span>eng-plan-main</span><span class="where-to">→ ~/Obsidian/…/Eng Plan.md</span>
+            <span class="kind">Notion</span><span>team-roadmap</span><span class="where-to">→ notion.so/… (page link)</span>
+        </div>
+    </div>
+    <div class="foot"><span>context, not vague</span><span data-count></span></div>
+</section>
+
+<!-- ===================== 07 ONE REAL CASE (compare, timeline in time) ===================== -->
+<!-- Notes: two moments that never meet. The ledger is the only bridge between them. -->
+<section class="slide">
+    <div class="chrome"><span>vague / how</span><span data-num></span></div>
+    <div class="body">
+        <div class="kicker reveal d1">One real case</div>
+        <div class="h2 reveal d2" style="margin-bottom:40px;" data-edit-id="s07-title">two sessions that never meet.</div>
+        <div class="compare reveal d3">
+            <div class="panel">
+                <span class="label">Moment 1 · Monday session</span>
+                <div class="h3">The agent finds out the hard way.</div>
+                <p class="lead muted" style="font-size:28px;">Tests fail on the host. They pass inside Docker. It writes that down:</p>
+                <div class="codeline"><span class="k">$</span> vague memory-log tests-need-docker \<br>&nbsp;&nbsp;"Tests only run inside Docker"</div>
+            </div>
+            <div class="panel fire">
+                <span class="label">Moment 2 · Thursday, /dev-ship</span>
+                <div class="h3">A new agent already knows.</div>
+                <p class="lead muted" style="font-size:28px;">The preamble prints the memory before any work starts:</p>
+                <div class="codeline">- [tests-need-docker] Tests only run inside Docker.</div>
+                <p class="lead" style="font-size:28px; font-weight:600;">It runs the tests in Docker on the first try.</p>
+            </div>
+        </div>
+    </div>
+    <div class="foot"><span>context, not vague</span><span data-count></span></div>
+</section>
+
+<!-- ===================== 08 SKILLS SHARE ONE MEMORY (dark, flow + bar) ===================== -->
+<!-- Notes: why the skills live in this repo. Plugin repos add one more skill with its own state. Here every skill reads and writes the same context, and one install sets them all up. -->
+<section class="slide">
+    <div class="chrome"><span>vague / how</span><span data-num></span></div>
+    <div class="body">
+        <div class="kicker reveal d1">Why the skills live here</div>
+        <div class="h2 reveal d2" data-edit-id="s08-title">every skill plugs into the same memory.</div>
+        <div class="flow reveal d3" style="margin-top:auto;">
+            <div class="box" style="padding:20px 22px;"><span class="num">01 · idea</span><span class="bc">/plan-ideation</span></div>
+            <div class="arrow">→</div>
+            <div class="box" style="padding:20px 22px;"><span class="num">02 · plan</span><span class="bc">/plan-eng</span></div>
+            <div class="arrow">→</div>
+            <div class="box" style="padding:20px 22px;"><span class="num">03 · build</span><span class="bc">/dev-implement</span></div>
+            <div class="arrow">→</div>
+            <div class="box" style="padding:20px 22px;"><span class="num">04 · review</span><span class="bc">/dev-review</span></div>
+            <div class="arrow">→</div>
+            <div class="box" style="padding:20px 22px;"><span class="num">05 · ship</span><span class="bc">/dev-ship</span></div>
+        </div>
+        <!-- five connectors: each skill reads and writes the same store -->
+        <svg class="reveal d4" viewBox="0 0 1708 50" width="1708" height="50" style="display:block;">
+            <g stroke="#E85D26" stroke-width="2">
+                <line x1="142.8" y1="0" x2="142.8" y2="50"/><line x1="498.4" y1="0" x2="498.4" y2="50"/>
+                <line x1="854" y1="0" x2="854" y2="50"/><line x1="1209.6" y1="0" x2="1209.6" y2="50"/>
+                <line x1="1565.2" y1="0" x2="1565.2" y2="50"/>
+            </g>
+        </svg>
+        <div class="membar reveal d4"><b>~/.vague/ · one memory, one trail</b><span>shared by all 23 skills · one task install</span></div>
+        <div class="reveal d6" style="display:grid; grid-template-columns:1fr 1fr; gap:56px; margin-top:44px;">
+            <div class="stat"><div class="t muted">Plugin repos</div><div class="n">One more skill for your stack. Its own state, its own logs.</div></div>
+            <div class="stat" style="border-color:var(--orange)"><div class="t">vague</div><div class="n">All skills in one repo. What one learns, the next one reads.</div></div>
+        </div>
+    </div>
+    <div class="foot"><span>context, not vague</span><span data-count></span></div>
+</section>
+
+<!-- ===================== 10 DECISION: ONE LEDGER (compare) ===================== -->
+<!-- Notes: per-project files trapped facts in one repo. One file with a scope field fixed that. -->
+<section class="slide">
+    <div class="chrome"><span>vague / decisions</span><span data-num></span></div>
+    <div class="body">
+        <div class="kicker reveal d1">Decision 01</div>
+        <div class="h2 reveal d2" style="margin-bottom:40px;" data-edit-id="s10-title">one ledger for every project.</div>
+        <div class="compare reveal d3">
+            <div class="panel">
+                <span class="label">Before · one folder per project</span>
+                <div class="h3 muted">A fact learned in repo A never reached repo B.</div>
+                <ul class="slash">
+                    <li class="muted">learnings, timeline, designs, project.md</li>
+                    <li class="muted">four formats to read, four to clean</li>
+                </ul>
+            </div>
+            <div class="panel fire">
+                <span class="label">After · one append-only file</span>
+                <div class="codeline">~/.vague/memory/ledger.jsonl</div>
+                <ul class="slash">
+                    <li><b>scope</b>: a project, or <b>global</b> for facts true everywhere</li>
+                    <li>never edited: the latest line for a key wins</li>
+                    <li>to fix a fact, log it again</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+    <div class="foot"><span>context, not vague</span><span data-count></span></div>
+</section>
+
+<!-- ===================== 11 DECISION: A BUDGET (stats) ===================== -->
+<!-- Notes: more memory is not better memory. Every token competes with the task itself. -->
+<section class="slide">
+    <div class="chrome"><span>vague / decisions</span><span data-num></span></div>
+    <div class="body" style="flex-direction:row; gap:90px;">
+        <div style="width:780px; display:flex; flex-direction:column;">
+            <div class="kicker reveal d1">Decision 02</div>
+            <div class="h2 reveal d2" data-edit-id="s11-title">a budget, not a dump.</div>
+            <div class="stat reveal d3" style="margin-top:auto;">
+                <div class="v" style="font-size:200px;">1,500</div>
+                <div class="t">tokens of memory, at most, per skill start</div>
+                <div class="n">Hard cap, whatever the size of the ledger. Every token of memory competes with the task.</div>
+            </div>
+        </div>
+        <div style="flex:1; display:flex; flex-direction:column; justify-content:flex-end;">
+            <span class="label reveal d3" style="margin-bottom:26px;">What gets in, in rank order</span>
+            <div class="stats" style="grid-template-columns:1fr; gap:30px;">
+                <div class="stat reveal d4" style="padding-top:20px;"><div class="t"><span class="acc">1 /</span> touches the files you are changing</div></div>
+                <div class="stat reveal d5" style="padding-top:20px;"><div class="t"><span class="acc">2 /</span> written by the skill now running</div></div>
+                <div class="stat reveal d6" style="padding-top:20px;"><div class="t"><span class="acc">3 /</span> the newest</div></div>
+                <div class="stat reveal d7" style="padding-top:20px;"><div class="t muted">the rest stays one search away</div><div class="codeline" style="margin-top:14px;">vague memory-search docker</div></div>
+            </div>
+        </div>
+    </div>
+    <div class="foot"><span>context, not vague</span><span data-count></span></div>
+</section>
+
+<!-- ===================== 12 DECISION: DETERMINISTIC HOOKS (compare) ===================== -->
+<!-- Notes: asking the model to log or fetch is optional to it, so it gets skipped. A hook is run by Claude Code itself, every time. -->
+<section class="slide">
+    <div class="chrome"><span>vague / decisions</span><span data-num></span></div>
+    <div class="body">
+        <div class="kicker reveal d1">Decision 03</div>
+        <div class="h2 reveal d2" style="margin-bottom:40px;" data-edit-id="s12-title">don't ask the agent. use deterministic hooks.</div>
+        <div class="compare reveal d3">
+            <div class="panel">
+                <span class="label">Asking the agent</span>
+                <div class="codeline" style="color:var(--cream-muted);">"At the end of the skill, log what you did."</div>
+                <ul class="slash">
+                    <li class="muted">a request the model may skip</li>
+                    <li class="muted">different from one run to the next</li>
+                </ul>
+            </div>
+            <div class="panel fire">
+                <span class="label">A Claude Code hook</span>
+                <div class="codeline">UserPromptSubmit → a skill started<br>PostToolUse Skill|Write|Edit → which file, where</div>
+                <ul class="slash">
+                    <li>Claude Code runs it, not the model</li>
+                    <li>same event, same log line, every time</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+    <div class="foot"><span>context, not vague</span><span data-count></span></div>
+</section>
+
+<!-- ===================== 13 DECISION: WHAT THE HOOKS WRITE (compare) ===================== -->
+<!-- Notes: the hooks write a trail for me. The agents write the memory for the next agent. The trail never enters a prompt. -->
+<section class="slide">
+    <div class="chrome"><span>vague / decisions</span><span data-num></span></div>
+    <div class="body">
+        <div class="kicker reveal d1">Decision 04</div>
+        <div class="h2 reveal d2" style="margin-bottom:40px;" data-edit-id="s13-title">the hooks write a trail for you, not for the agent.</div>
+        <div class="compare reveal d3">
+            <div class="panel">
+                <span class="label">~/.vague/memory/ · written by agents</span>
+                <div class="h3">Memory</div>
+                <ul class="slash">
+                    <li>facts, and where each file lives</li>
+                    <li>read by the next agent, in its preamble</li>
+                </ul>
+            </div>
+            <div class="panel fire">
+                <span class="label">~/.vague/activity/ · written by hooks</span>
+                <div class="h3">The trail</div>
+                <ul class="slash">
+                    <li>skill starts, file writes and their path, memory reads and writes</li>
+                    <li>read by you in <b>vague ui</b>, never put in a prompt</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+    <div class="foot"><span>context, not vague</span><span data-count></span></div>
+</section>
+
+<!-- ===================== 15 IT IMPROVES ITSELF (flow + real example) ===================== -->
+<!-- Notes: the same ledger also holds feedback about the skills. /retro turns it into fixes I approve. -->
+<section class="slide">
+    <div class="chrome"><span>vague / decisions</span><span data-num></span></div>
+    <div class="body">
+        <div class="kicker reveal d1">The feedback loop</div>
+        <div class="h2 reveal d2" data-edit-id="s15-title">the skills get better every week.</div>
+        <div class="flow reveal d3" style="margin-top:auto;">
+            <div class="box"><span class="num">01</span><span class="bt">Friction</span><span class="bd">You correct the agent, or it struggles.</span></div>
+            <div class="arrow">→</div>
+            <div class="box"><span class="num">02</span><span class="bt">Feedback logged</span><span class="bd">A note about the skill, in the ledger.</span><span class="bc">--about vault</span></div>
+            <div class="arrow">→</div>
+            <div class="box"><span class="num">03</span><span class="bt">/retro proposes</span><span class="bd">A check, a standard, or a skill edit.</span></div>
+            <div class="arrow">→</div>
+            <div class="box" style="border-color:var(--orange)"><span class="num">04</span><span class="bt">You pick</span><span class="bd">The next run is better.</span></div>
+        </div>
+        <div class="ledger reveal d5" style="margin-top:40px;">
+            <span class="label" style="display:block; margin-bottom:10px;">A real entry</span>
+            <b>/vault</b> asked "update or create?" even after I said "update" → skip the question when the request already answers it.
+        </div>
+    </div>
+    <div class="foot"><span>context, not vague</span><span data-count></span></div>
+</section>
+
+<!-- ===================== 16 END (orange, no chrome) ===================== -->
+<!-- Notes: three things to take home, then the two commands to try it. -->
+<section class="slide orange">
+    <div class="catno reveal d1">VAGUE · 2026</div>
+    <div class="body" style="top:150px; bottom:var(--pad-y);">
+        <div class="display reveal d2" style="font-size:190px;" data-edit-id="s16-title">the context was vague.<br>not anymore.</div>
+        <div style="display:grid; grid-template-columns:1.25fr 1fr; gap:80px; margin-top:auto;">
+            <ul class="slash reveal d4">
+                <li>memory is plain files, read at start, appended when you learn</li>
+                <li>keep it small: a budget, ranked, searchable</li>
+                <li>keep the human in the loop: curate and audit</li>
+            </ul>
+            <div class="reveal d5" style="display:flex; flex-direction:column; gap:14px;">
+                <span class="label">Try it</span>
+                <div class="codeline" style="background:rgba(17,17,17,.1); color:var(--ink); border-left-color:var(--ink);">task install<br>/triage</div>
+                <span class="label" style="text-transform:none; letter-spacing:.04em; font-size:22px;">github.com/atisben/vague</span>
+            </div>
+        </div>
+    </div>
+</section>
+
+</main>
+</div>
+
+<!-- Presenter UI, outside the stage -->
+<div class="progress" id="progress"></div>
+<div class="edit-hotzone" id="editHotzone"></div>
+<button class="edit-toggle" id="editToggle" title="Edit mode (E)">edit</button>
+
+<script>
+/* ===========================================
+   SLIDE PRESENTATION CONTROLLER
+   Keyboard, wheel, touch; scales the 1920×1080 stage to the window.
+   =========================================== */
+class SlidePresentation {
+    constructor() {
+        this.slides = Array.from(document.querySelectorAll('.slide'));
+        this.stage = document.getElementById('deckStage');
+        this.progress = document.getElementById('progress');
+        this.current = 0;
+        this.fillCounters();
+        this.setupStageScale();
+        this.setupKeyboardNav();
+        this.setupWheelNav();
+        this.setupTouchNav();
+        const fromHash = parseInt(location.hash.slice(1), 10);
+        this.show(Number.isFinite(fromHash) ? fromHash - 1 : 0);
+    }
+
+    // Write "02" and "02 / 16" into each slide's chrome, so reordering slides needs no manual renumbering.
+    fillCounters() {
+        const total = String(this.slides.length).padStart(2, '0');
+        this.slides.forEach((s, i) => {
+            const n = String(i + 1).padStart(2, '0');
+            s.querySelectorAll('[data-num]').forEach(el => el.textContent = n);
+            s.querySelectorAll('[data-count]').forEach(el => el.textContent = `${n} / ${total}`);
+        });
+    }
+
+    setupStageScale() {
+        const scale = () => {
+            const f = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
+            const x = (window.innerWidth - 1920 * f) / 2;
+            const y = (window.innerHeight - 1080 * f) / 2;
+            this.stage.style.transform = `translate(${x}px, ${y}px) scale(${f})`;
+        };
+        scale();
+        window.addEventListener('resize', scale);
+    }
+
+    setupKeyboardNav() {
+        document.addEventListener('keydown', (e) => {
+            if (document.body.classList.contains('editing')) return;
+            if (['ArrowRight', 'ArrowDown', ' ', 'PageDown'].includes(e.key)) { e.preventDefault(); this.show(this.current + 1); }
+            if (['ArrowLeft', 'ArrowUp', 'PageUp'].includes(e.key)) { e.preventDefault(); this.show(this.current - 1); }
+            if (e.key === 'Home') this.show(0);
+            if (e.key === 'End') this.show(this.slides.length - 1);
+        });
+    }
+
+    // One slide per wheel gesture: ignore further wheel events for 700ms.
+    setupWheelNav() {
+        let locked = false;
+        window.addEventListener('wheel', (e) => {
+            if (locked || Math.abs(e.deltaY) < 20 || document.body.classList.contains('editing')) return;
+            locked = true;
+            this.show(this.current + (e.deltaY > 0 ? 1 : -1));
+            setTimeout(() => locked = false, 700);
+        }, { passive: true });
+    }
+
+    setupTouchNav() {
+        let x0 = null;
+        window.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; }, { passive: true });
+        window.addEventListener('touchend', e => {
+            if (x0 === null) return;
+            const dx = e.changedTouches[0].clientX - x0;
+            if (Math.abs(dx) > 40) this.show(this.current + (dx < 0 ? 1 : -1));
+            x0 = null;
+        });
+    }
+
+    show(i) {
+        this.current = Math.max(0, Math.min(i, this.slides.length - 1));
+        this.slides.forEach((s, k) => {
+            const on = k === this.current;
+            s.classList.toggle('active', on);
+            // Remove then re-add .visible so the reveal animations replay on every visit.
+            s.classList.remove('visible');
+            if (on) requestAnimationFrame(() => requestAnimationFrame(() => s.classList.add('visible')));
+        });
+        this.progress.style.width = `${((this.current + 1) / this.slides.length) * 100}%`;
+        history.replaceState(null, '', `#${this.current + 1}`);
+    }
+}
+
+/* ===========================================
+   INLINE EDITING
+   Press E (or hover the top-left corner) to edit text. Edits save to localStorage
+   by stable data-edit-id. Ctrl/Cmd+S downloads the edited HTML.
+   =========================================== */
+const DECK_VERSION = '4';
+const STORAGE_KEY = `slides:${location.pathname.split('/').pop()}:${DECK_VERSION}`;
+
+const editor = {
+    isActive: false,
+    toggleEditMode() {
+        this.isActive = !this.isActive;
+        document.body.classList.toggle('editing', this.isActive);
+        document.getElementById('editToggle').classList.toggle('active', this.isActive);
+        document.querySelectorAll('[data-edit-id]').forEach(el => el.contentEditable = this.isActive ? 'true' : 'false');
+        if (!this.isActive) saveEdits();
+    }
+};
+
+function saveEdits() {
+    const edits = {};
+    document.querySelectorAll('[data-edit-id]').forEach(el => { edits[el.dataset.editId] = el.innerHTML; });
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(edits)); } catch (e) {}
+}
+
+function restoreEdits() {
+    let edits = {};
+    try { edits = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}'); } catch (e) {}
+    for (const [id, html] of Object.entries(edits)) {
+        const el = document.querySelector(`[data-edit-id="${id}"]`);
+        if (el) el.innerHTML = html;
+    }
+}
+
+function downloadEditedFile() {
+    saveEdits();
+    const clone = document.documentElement.cloneNode(true);
+    clone.querySelectorAll('[contenteditable]').forEach(el => el.removeAttribute('contenteditable'));
+    clone.querySelector('body').classList.remove('editing');
+    const blob = new Blob(['<!DOCTYPE html>\n' + clone.outerHTML], { type: 'text/html' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = location.pathname.split('/').pop() || 'deck.html';
+    a.click();
+}
+
+restoreEdits();
+const deck = new SlidePresentation();
+document.querySelectorAll('[data-goto]').forEach(el => el.addEventListener('click', () => {
+    if (!editor.isActive) deck.show(parseInt(el.dataset.goto, 10) - 1);
+}));
+
+const hotzone = document.getElementById('editHotzone');
+const editToggle = document.getElementById('editToggle');
+let hideTimeout = null;
+editToggle.addEventListener('click', () => editor.toggleEditMode());
+hotzone.addEventListener('click', () => editor.toggleEditMode());
+hotzone.addEventListener('mouseenter', () => { clearTimeout(hideTimeout); editToggle.classList.add('show'); });
+hotzone.addEventListener('mouseleave', () => { hideTimeout = setTimeout(() => { if (!editor.isActive) editToggle.classList.remove('show'); }, 400); });
+editToggle.addEventListener('mouseenter', () => clearTimeout(hideTimeout));
+editToggle.addEventListener('mouseleave', () => { hideTimeout = setTimeout(() => { if (!editor.isActive) editToggle.classList.remove('show'); }, 400); });
+document.addEventListener('keydown', (e) => {
+    if ((e.key === 'e' || e.key === 'E') && !e.target.isContentEditable) editor.toggleEditMode();
+    if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); downloadEditedFile(); }
+});
+document.addEventListener('input', () => { if (editor.isActive) saveEdits(); });
+</script>
+</body>
+</html>
