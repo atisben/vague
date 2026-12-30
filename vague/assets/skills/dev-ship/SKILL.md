@@ -1,11 +1,12 @@
 ---
 name: dev-ship
-version: 1.0.0
+version: 1.1.0
 category: Execution
 summary: Test, version, changelog, commit, push, PR.
 description: |
   Ship workflow: run tests, review diff, bump VERSION, update CHANGELOG,
-  commit, push, create PR. Never push directly — always creates a PR.
+  commit, push, then open a short draft PR or update the open one. Never push directly to
+  the base branch.
   Trigger: "ship", "deploy", "push to main", "create a PR", "merge and push".
 allowed-tools:
   - Bash
@@ -36,9 +37,13 @@ which glab 2>/dev/null && echo "PLATFORM: gitlab" || true
 # Current branch
 BRANCH=$(git branch --show-current 2>/dev/null || echo "unknown")
 echo "BRANCH: $BRANCH"
-# Base branch
-BASE=$(git remote show origin 2>/dev/null | grep 'HEAD branch' | awk '{print $NF}' || echo "main")
-echo "BASE: $BASE"
+# Open PR of this branch, if any
+gh pr list --head "$BRANCH" --state open --json number,url,baseRefName,isDraft
+# Base branch: the open PR's base, else the repo's default branch
+BASE=$(gh pr list --head "$BRANCH" --state open --json baseRefName -q '.[0].baseRefName // empty' 2>/dev/null)
+[ -n "$BASE" ] || BASE=$(gh repo view --json defaultBranchRef -q .defaultBranchRef.name 2>/dev/null)
+[ -n "$BASE" ] || BASE=$(git symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null | sed 's#^origin/##')
+echo "BASE: ${BASE:=main}"
 # Diff summary
 git diff origin/$BASE --stat 2>/dev/null || echo "NO_DIFF"
 # Find the engineering plans (doc pointers to vault notes), newest first
@@ -86,6 +91,8 @@ Run the tests:
 - Determine if the failure is pre-existing or introduced by this branch
 - Pre-existing: add to TODOS and continue
 - Introduced: STOP. Fix before shipping.
+
+**If tests were skipped,** report how many and why. A skipped test is not a passed one.
 
 ---
 
@@ -144,11 +151,24 @@ If CHANGELOG exists, prepend a new entry:
 
 ## Step 7: Commit
 
+List what changed, including untracked files:
+
 ```bash
-git add -A
+git status --short
 ```
 
-Show the staged files. Ask for commit message confirmation via AskUserQuestion if the auto-generated message is unclear.
+Stage only the files that belong to this change, by path. Never use `git add -A` or `git add .`: they also pick up data, models, and local config.
+
+```bash
+git add -- <path> <path>
+git diff --cached --stat
+```
+
+- Unstage a file that was already staged but does not belong: `git restore --staged -- <path>`.
+- Tell the user which files you left out. Ask only when you cannot tell whether a file belongs.
+- When the diff holds unrelated changes, make one commit per change.
+
+Ask for commit message confirmation via AskUserQuestion if the auto-generated message is unclear.
 
 Auto-generate a commit message:
 - `feat: [description]` for new features
@@ -162,32 +182,33 @@ git commit -m "[type]: [description]"
 
 ---
 
-## Step 8: Push and Create PR
+## Step 8: Push, then Open or Update the PR
 
 ```bash
-git push origin $BRANCH
+git push -u origin "$BRANCH"
 ```
 
-Create PR (GitHub):
+**Write the title and description.** Use the first of these that exists:
+
+1. The repo's own PR skill, such as `write-pr` in `.claude/skills/`. Follow it.
+2. The repo's PR template: `git ls-files | grep -i pull_request_template`. Fill it in, briefly.
+3. Neither: two to four lines that say what changed and why. Add how to verify it only when that is not obvious.
+
+Do not list the changed files: the diff shows them. Write the description to a temporary file, so that quotes and backticks survive.
+
+**If Step 1 found no open PR**, create a draft:
+
 ```bash
-gh pr create \
-  --title "[type]: [description]" \
-  --body "## Summary
-[What this PR does]
-
-## Changes
-[Bullet list of changes from diff]
-
-## Test Plan
-[How to verify this works]
-
-## Checklist
-- [ ] Tests pass
-- [ ] CHANGELOG updated
-- [ ] No debug code
-" \
-  --base $BASE
+gh pr create --draft --base "$BASE" --head "$BRANCH" --title "[type]: [description]" --body-file <file>
 ```
+
+**If Step 1 found an open PR**, the push already updated its code. Read its description with `gh pr view <number> --json title,body`. When it no longer matches the change, edit only the lines that are wrong, and keep what the user wrote:
+
+```bash
+gh pr edit <number> --body-file <file>
+```
+
+Leave its draft or ready status as it is.
 
 ---
 
@@ -215,4 +236,4 @@ Log a pitfall that shipping hit, such as a CI quirk or a hook that aborts silent
 
 ## Handoff
 
-> "PR created: [URL]. Next: `/dev-review` for a Standards and Spec review, `/code-review` for a pre-landing bug hunt, or ask a teammate to review."
+> "Draft PR opened: [URL] (or: PR updated: [URL]). Next: `/dev-review` for a Standards and Spec review, `/code-review` for a pre-landing bug hunt, or ask a teammate to review."

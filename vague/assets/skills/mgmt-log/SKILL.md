@@ -142,7 +142,7 @@ Only if the user tagged competencies, add a final `- dimensions: [ownership, lea
 line. Use the Write/Bash append tools; keep the `member:` frontmatter and `# Log — <Name>`
 header intact when the file already exists (append only — never rewrite the file).
 
-The heading date is always a full `YYYY-MM-DD`: `/mgmt-progress` detects activity by
+The heading date is always a full `YYYY-MM-DD`: `/mgmt-review` finds entries by
 matching `## YYYY-MM-DD`. If a source only gives a month, use the first of the month
 and say so in `context`.
 

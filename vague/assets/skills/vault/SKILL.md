@@ -1,19 +1,20 @@
 ---
 name: vault
-version: 1.5.0
+version: 1.6.0
 category: Reflection
-summary: Save, search, and export artifacts (HTML diagrams, images) to your Obsidian vault.
+summary: Save, update, search, and export artifacts (HTML diagrams, images) to your Obsidian vault.
 description: |
-  Obsidian vault operations: save notes, export artifacts (HTML diagrams, SVG,
+  Obsidian vault operations: save notes, update, trim or move existing ones, export artifacts (HTML diagrams, SVG,
   images) as embedded notes, search, and retrieve content.
   Trigger: "save to vault", "save this note", "note this down", "add to obsidian",
   "export to vault", "send this diagram to obsidian", "search the vault",
-  "find in vault", "recall from vault", "/vault save", "/vault export",
+  "find in vault", "recall from vault", "update the note", "trim the plan", "move this note", "/vault save", "/vault update", "/vault export",
   "/vault search", "/vault find".
 allowed-tools:
   - Bash
   - Read
   - Write
+  - Edit
   - Grep
   - Glob
   - AskUserQuestion
@@ -43,7 +44,7 @@ This is the layout at the time of writing. The `FOLDERS` list the preamble print
 | `4. indexes/` | Topic hubs that link related notes, written by `/vault-clean` | no |
 | `6. Atomic Notes/` | Every finished note | **yes, notes** |
 | `6. Atomic Notes/Alma/` | Work notes for Alma, tagged `alma` | **yes, notes** |
-| `6. Atomic Notes/Team/` | Management notes: perf reviews from `/mgmt-review` | **yes, notes** |
+| `6. Atomic Notes/Alma/Team/` | Management notes: perf reviews from `/mgmt-review` | **yes, notes** |
 | `7. Attachments/` | Images, SVG, HTML | **yes, attachments** |
 | `8. Excalidraw/` | Drawings the Excalidraw plugin owns | no |
 | `9. Archive/` | Retired notes, created and filled by `/vault-clean` only | no |
@@ -59,6 +60,7 @@ Parse `$ARGUMENTS` (first word):
 | Argument | Mode |
 |----------|------|
 | `save [title]` | **Save** |
+| `update <note>`, or `save` with a request to change an existing note | **Update** |
 | `export [path]` | **Export** |
 | `search <query>` | **Search** |
 | `find <title>` | **Find** |
@@ -69,6 +71,8 @@ Parse `$ARGUMENTS` (first word):
 ## SAVE MODE
 
 ### Step 1 — Dedup check
+
+If the user already asked to change an existing note, skip this step and use [Update mode](#update-mode). Never re-ask a decision the user stated.
 
 Before creating anything, check for an existing note on the same topic. `vague vault-scan --similar` matches title words loosely (case, accents, word order) and skips `9. Archive/`. The grep catches notes that cover the topic under another title.
 
@@ -90,7 +94,7 @@ B) Create a new note anyway
 C) Read the existing note first
 ```
 
-If A: read the existing file, append or merge new content, write back. Done.
+If A: switch to [Update mode](#update-mode).
 
 ### Step 2 — Infer folder
 
@@ -122,7 +126,7 @@ Tags use these conventions:
 
 | Domain | Tags |
 |--------|------|
-| Work | `alma` (every Alma note), `engineering`, `ml`, `data`, `oncall`, `scoring`, `fraud`, `strategy` |
+| Work | `alma` (every Alma note), `engineering`, `ml`, `data`, `oncall`, `scoring`, `alma-card`, `fraud`, `strategy` |
 | ML / AI | `ml_fundamental`, `llm`, `ai`, `model_training` |
 | Infrastructure / homelab | `homelab`, `devops`, `proxmox`, `docker` |
 | Personal | `personal` |
@@ -174,6 +178,40 @@ Confirm: "Saved to `$FOLDER/$TITLE.md`." Then [record the write](#record-the-wri
 
 ---
 
+## UPDATE MODE
+
+Changes a note that already exists: edit, reorganize, trim, or move it.
+
+### Step 1 — Resolve the note
+
+Accept a path, a title, or an `obsidian://open?vault=…&file=…` link. For a link, URL-decode the `file` value: it is a path relative to `$VAULT`, often without `.md`. For a title, use [Find mode](#find-mode). Ask only when several notes match.
+
+### Step 2 — Read, then change
+
+Read the whole note first. Then apply the operation the user named:
+
+| Operation | What to do | What must survive |
+|---|---|---|
+| **Edit** | Change only the parts the request names | Every other line, byte for byte |
+| **Reorganize** | Fit the content into the Save template and add headings | All content, links, and `![[embeds]]`, verbatim |
+| **Trim** | Remove steps that shipped and options that were dropped. Check the repo before you call a step shipped. | Decisions with their reason, open questions, and remaining work |
+| **Move** | `mv -n` to a folder in the `FOLDERS` list. Keep the filename, so `[[links]]` still resolve. | The note itself. Stop if the destination exists. |
+
+Two limits apply:
+
+- **Never trim or reorganize a `record` note**, such as a review or a meeting, unless the user names that note.
+- **Never delete the original** when you copy its content into another file. Ask first.
+
+### Step 3 — Write safely
+
+The note may be open in Obsidian while you work. Use Edit for a partial change. If a write fails because the file changed, read the note again and reapply your change to the new text. Never overwrite the user's edits.
+
+### Step 4 — Report
+
+List what you removed or moved, one line each, so the user can object. Then [record the write](#record-the-write). `vague memory-search --kind doc <title words>` shows whether the note already has a pointer. If it does, re-use that key and its `--skill`, so the pointer follows the note.
+
+---
+
 ## Record the Write
 
 Every note this skill writes gets a `doc` pointer in the memory ledger. The pointer makes the note findable with `vague memory-search --kind doc`, and the usage graph reads it to show which project asked for the file. Telemetry never logs Write or Edit calls, so this step is the only record. After every note, attachment or edit you write, run:
@@ -220,7 +258,7 @@ VAULT_NOTE: <absolute path of the note>
 
 ## EXPORT MODE
 
-Turns a file artifact into a vault note that displays it. For an editable drawing instead of a static artifact, use `/vault-excalidraw`. The artifact goes to `7. Attachments/`; a note in the usual template embeds it with `![[...]]`.
+Turns a file artifact into a vault note that displays it. The artifact goes to `7. Attachments/`; a note in the usual template embeds it with `![[...]]`.
 
 ### What Obsidian can display
 

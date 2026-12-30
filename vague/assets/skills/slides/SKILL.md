@@ -243,11 +243,15 @@ Which style preview do you prefer? Options: Style A: [Name] · [Source] / Style 
 
 Under the question, tell the user they can name any other preset or bold template under "Other". If they do, generate a preview for it, then ask again.
 
-If "Mix elements", ask for specifics.
+If "Mix elements", ask for specifics, build **one** preview of the mix, then ask again.
+
+**Gate: no full deck without an approved preview.** Phase 3 starts only when the user has seen a rendered title slide in the exact style they chose, and approved it. A style named under "Other", a replacement for a template that does not exist, and a mix are all unseen. Picking an unseen style from a list is a request for its preview, not an approval. Build that one preview, open it, and ask: "Build the full deck in this style?"
 
 ---
 
 ## Phase 3: Generate Presentation
+
+Check the Step 2.1 gate first: the user approved a rendered preview of this exact style. If not, go back and show it. Mode D is exempt when the user named the style themselves.
 
 Generate the full presentation using content from Phase 1 (text, or text + curated images) and style from Phase 2.
 

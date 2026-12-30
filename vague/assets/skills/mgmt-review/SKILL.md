@@ -1,10 +1,11 @@
 ---
 name: mgmt-review
-version: 2.0.0
+version: 2.1.0
 category: Management
-summary: Run a performance review for a report.
+summary: Run a performance review for a report, yourself, or your manager.
 description: |
-  Run a growth-focused development review for one team member. Centers on what they
+  Run a growth-focused development review for one person: a report, yourself, or your
+  manager. Accepts the company's own review questions. Centers on what they
   achieved, what didn't land and why, the strengths to double down on, and the blind
   spots (their "hidden zone") to surface — with the company ladder as calibration
   context for where they sit and the gap to the next level, not as a scoring spine.
@@ -35,7 +36,9 @@ TEAM_HOME="$VAGUE_HOME/team"
 
 ## What this skill is
 
-A **growth-and-development review** for exactly one team member. The job of a review
+A **growth-and-development review** for exactly one person: a report, the manager
+themselves, or the manager's own manager. When the request names several people, run the
+reviews one at a time and ask which comes first. The job of a review
 here is not to grade someone against a static rubric — it is to help them grow: to name
 what they achieved, to understand what didn't land and *why*, to point at the strengths
 worth doubling down on, and to surface the **blind spots they can't see in themselves**
@@ -81,9 +84,25 @@ cat "$TEAM_HOME/config.md" 2>/dev/null || echo "NO_CONFIG"
 
 Record the resolved `<slug>` for the paths below.
 
+**Pick the review type.** It decides which sections apply. Infer it from the roster and
+the request, and ask only when both are silent:
+
+| Type | When | What changes |
+|---|---|---|
+| `report` | Default | Nothing: every step applies |
+| `self` | The member has `self: true` | Write in the first person. Blind spots come from feedback others gave, never from guesses. Skip the promotion & retention read and the conversation guide. |
+| `upward` | The person is the user's own manager | Skip the ladder, the promotion & retention read, and the development plan. Gather what they do well, what they should improve or start, and other comments. Phrase each improvement as a request the manager can act on. |
+
+**Use the company's questions when the user gives them.** Many companies fix the form,
+for example "Which objectives were not reached, and why?". The user's questions then
+become the headings of the draft, in the user's order and wording. Step 5 still gathers
+the evidence. Put each example inside the answer it supports, not in a separate section.
+
 ---
 
 ## Step 2: Ladder as calibration context (recommended, not a gate)
+
+Skip this step for an `upward` review.
 
 The ladder is how you place the member on the company track and quantify the gap to the
 next level. It is **strongly recommended** — but its absence does not block a
@@ -157,7 +176,7 @@ blind spots** the last review named — did they move? Closed growth edges are s
 strongest evidence in Step 5.
 
 *(Fallback only if the Skill tool is unavailable: `grep -rilF "<Member Name>"
-"$HOME/Obsidian/6. Atomic Notes/Team" --include="*.md"`; the primary path is the `/vault`
+"$HOME/Obsidian/<vault_folder>" --include="*.md"`, with `vault_folder` from `config.md`; the primary path is the `/vault`
 invocation above.)*
 
 ---
@@ -219,7 +238,12 @@ WARN the manager that the review will lean on memory and is recency-biased, and 
 
 ## Step 6: Draft the review
 
-Draft the review as a growth document, not a scorecard. Fill:
+Draft the review as a growth document, not a scorecard. If the user gave the company's
+questions (Step 1), answer those and use the list below only as a source of content.
+Offer any strong section the form has no place for, such as blind spots, as a private
+note outside the draft.
+
+Otherwise fill these, minus the sections the review type skips:
 
 - **Snapshot** — a short read of the person this cycle: trajectory, headline strength,
   the one growth edge that matters most, and retention/potential if relevant.
@@ -244,7 +268,7 @@ Draft the review as a growth document, not a scorecard. Fill:
 The **calibration table** is optional and compact — a supporting artifact under Ladder
 placement, not the spine. When the ladder is present and the manager wants it, summarize
 per-dimension standing (below / meets / exceeds vs the current level) with one line of
-evidence each. Keep `overall` and `next_level_readiness` as a rollup for `/mgmt-progress`.
+evidence each. Keep `overall` and `next_level_readiness` as a rollup, so the next review can compare cycles.
 
 ---
 
@@ -271,13 +295,14 @@ member: <slug>
 period: <CYCLE>
 level_at_review: <level>
 ladder_target: <target>
-overall: meets              # below | meets | exceeds — rollup vs level expectations (for /mgmt-progress)
+overall: meets              # below | meets | exceeds — rollup vs level expectations
 next_level_readiness: approaching   # not-yet | approaching | ready
 ladder_placement: at-level  # below-level | at-level | above-level | approximate (if no ladder)
 growth_focus: <one-line headline of the top growth edge this cycle>
 evidence_confidence: high    # high | medium | low
 reviewer: <manager>
 created: <YYYY-MM-DD>
+review_type: report          # report | self | upward
 ---
 # Growth Review — <Name> — <CYCLE>
 
@@ -314,6 +339,9 @@ created: <YYYY-MM-DD>
 <how to deliver this: framing, the one message that must land, any sensitivity>
 ```
 
+For an `upward` review, omit `overall`, `next_level_readiness`, `ladder_placement` and
+`growth_focus`. For a company form, the body holds the form's headings instead of these.
+
 Confirm the local path once written: "Snapshot written to `<SNAP>`."
 
 ---
@@ -323,7 +351,8 @@ Confirm the local path once written: "Snapshot written to `<SNAP>`."
 Invoke the `/vault` skill with the Skill tool in **save** mode, using the LOCKED
 conventions:
 
-- **Folder:** `6. Atomic Notes/Team/`
+- **Folder:** `review_convention.vault_folder` from `config.md`, or `6. Atomic Notes/Alma/Team/`
+  when it is not set
 - **Tags:** `review`, `perf_review`, plus the member `<slug>`
 - **Title:** `Perf Review — <Name> — <CYCLE>`
 - **Kind:** `record` (a review is history: `/vault-clean` never rewrites it)
