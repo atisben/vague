@@ -24,7 +24,7 @@ When the user types `/dev-ship` (or any skill), this is what ends up in the LLM'
 │                         LLM CONTEXT WINDOW                              │
 │                                                                         │
 │  1. CLAUDE.md                                    (always present)       │
-│     guidelines.md (incl. the Memory section) + skill routing table      │
+│     guidelines.md (incl. the Memory section)                            │
 │                              │                                          │
 │                              ▼                                          │
 │  2. SKILL.md                 (the invoked skill's instructions)         │
@@ -41,7 +41,7 @@ When the user types `/dev-ship` (or any skill), this is what ends up in the LLM'
 │                              │                                          │
 │                              ▼                                          │
 │  4. On-demand reads          (skill-specific tool outputs)              │
-│     /triage → vague status, git · /dev-ship → git diff, tests           │
+│     /dev-ship → git diff, tests                                         │
 │     /dev-investigate → vague memory-search, stack trace, git log        │
 │     /retro → session log, observations, memory-search --scope all       │
 │                              │                                          │
@@ -54,7 +54,7 @@ When the user types `/dev-ship` (or any skill), this is what ends up in the LLM'
 
 | Layer | Typical size | Notes |
 |-------|-------------|-------|
-| CLAUDE.md | ~4,000–5,000 tokens | Guidelines plus the routing table |
+| CLAUDE.md | ~5,000 tokens | The guidelines, plus your own text |
 | SKILL.md | ~1,500–4,000 tokens | Varies by skill complexity |
 | Preamble MEMORY block | ≤ 1,500 tokens | Hard cap of 6,000 characters, whatever the ledger size |
 | On-demand reads | ~500–15,000 tokens | Git diffs are the biggest variable |
@@ -101,7 +101,7 @@ The two stores have different readers:
 | `memory/` | Agents, through the preamble and `vague memory-search` | `vague memory-log` |
 | `activity/` | The person, through `vague ui` and `vague status` | The `vague log-event` hook, and vague on each memory read or write |
 
-They cross in one direction only. A memory command appends a `memory_read` or `memory_write` line to activity, with `scope/key` names and never text. Nothing feeds activity back into an agent's context. The one exception is the `vague status` table, which `/triage` prints. Access to `config.env` is not logged.
+They cross in one direction only. A memory command appends a `memory_read` or `memory_write` line to activity, with `scope/key` names and never text. Nothing feeds activity back into an agent's context. Access to `config.env` is not logged.
 
 `vague/paths.py` moves the layout used before this split (`memory.jsonl`, `events/`) on first use. `read_events()` renames old `context_read`/`context_write` rows and drops the ones that named `config.env`, so readers only see the new names.
 
@@ -146,8 +146,7 @@ Step 0 is **mechanical telemetry**: a Claude Code hook records each skill start,
 
 `vague status` reads the events log and the memory ledger: one row per `repo`
 seen in events, its latest `main_root` path, last activity, design `doc` pointers newer
-than the last `dev-ship` start ("in-flight plans"), active memory counts — and renders the cross-project dashboard that `/triage`
-runs as Step 0.
+than the last `dev-ship` start ("in-flight plans"), active memory counts — and renders the cross-project dashboard.
 
 ---
 
@@ -179,19 +178,15 @@ runs as Step 0.
 
 ## Skill Chaining
 
-Skills chain through shared file artifacts. `/triage` is the front door: it writes
-no artifact, it reads git state and routes to the skill below that fits.
+Skills chain through shared file artifacts.
 
 ```
-/triage         → triage; routes to any skill below (no artifact written)
-
 /plan-ideation      → writes a design doc vault note, logs doc key design-doc-<branch>
                        ("think bigger" on an existing doc writes a scope review, key ceo-plan-<branch>)
 /plan-eng           → reads scope review + design doc, writes an eng plan vault note, key eng-plan-<branch>
 
 /diagram            → reads code or notes, drafts HTML, exports it via /vault export, key diagram-<name>
 /vault export       → copies an artifact into ~/Obsidian/7. Attachments/, writes a note that embeds it
-/vault-excalidraw   → writes a Mermaid flowchart into a vault note, copies it for Excalidraw's Mermaid import
 /slides             → reads notes or a .pptx, writes a self-contained HTML deck to the user's cwd
 
 /dev-implement      → builds the plan on an integration branch, reviews it with /dev-review

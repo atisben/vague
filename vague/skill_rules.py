@@ -43,10 +43,10 @@ class SkillHookMatcher(BaseModel):
 
 
 # The README skill map lists categories in this order.
-CATEGORIES = ("Entry point", "Planning", "Design", "Execution", "Reflection", "Management", "Interview prep")
+CATEGORIES = ("Planning", "Design", "Execution", "Reflection", "Management", "Interview prep")
 # Personal-workflow categories a team reader rarely needs: the README folds them into one <details> block.
 COLLAPSED_CATEGORIES = ("Management", "Interview prep")
-Category = Literal["Entry point", "Planning", "Design", "Execution", "Reflection", "Management", "Interview prep"]
+Category = Literal["Planning", "Design", "Execution", "Reflection", "Management", "Interview prep"]
 
 
 class SkillManifest(BaseModel):
@@ -54,7 +54,7 @@ class SkillManifest(BaseModel):
     version: str
     description: str
     category: Category
-    # One line for the README skill map. The description serves the routing table instead.
+    # One line for the README skill map. Claude Code reads the description to pick the skill.
     summary: str
     # Claude Code skill hooks, keyed by event (`PostToolUse`): active only while the skill is loaded.
     hooks: dict[str, list[SkillHookMatcher]] = {}
@@ -67,7 +67,7 @@ SKILL_MAP_END = "<!-- skills:end -->"
 
 # Skills whose deliverable is a file the user must find later. Each logs it as a doc memory, which is how
 # `vague status`, the preamble's document index and the usage graph learn the file exists.
-FILE_WRITING_SKILLS = ("vault", "vault-clean", "vault-excalidraw", "slides", "plan-eng", "plan-ideation", "diagram")
+FILE_WRITING_SKILLS = ("vault", "vault-clean", "slides", "plan-eng", "plan-ideation", "diagram")
 
 # Hidden per-project document folders under $VAGUE_HOME, replaced by doc memories pointing at real files.
 # Either the path is anchored on the vague home, or the slug segment is a placeholder a skill fills in.
@@ -184,7 +184,7 @@ def missing_agent_findings(repo_root: Path, skill_dir: Path) -> list[str]:
     kebab case, on a line that contains the word "agent" (so "Agent tool", "subagent" and
     "subagent_type" count too). Example: "Spawn the `impeccable-motion-reviewer` agent" inside the
     impeccable skill. Every `.md` file under the skill directory is scanned. Other skill names
-    (`vault-excalidraw` inside /vault) are skipped. Each remaining name must exist as
+    (`vault-clean` inside /vault) are skipped. Each remaining name must exist as
     `vague/assets/agents/<name>.md`, because the installer links only that directory into a
     runtime's `agents/`.
 
@@ -282,18 +282,6 @@ def check_repo(repo_root: Path) -> list[str]:
     elif not findings and _with_fresh_skill_map(text=readme_text, repo_root=repo_root) != readme_text:
         findings.append(f"{readme}: skill-map: the skill table is out of date, run `vague skill-check` to fix it")
     return findings
-
-
-def skill_trigger(skill_dir: Path) -> str | None:
-    """The `Trigger:` phrases at the end of a skill's description, on one line, or None."""
-    try:
-        description = str(read_md(path=skill_dir / "SKILL.md").get("description") or "")
-    except FrontmatterError:
-        return None
-    _, found, trigger = " ".join(description.split()).partition("Trigger:")
-    if not found:
-        return None
-    return trigger.strip().removesuffix(".") or None
 
 
 def skill_map(skill_dirs: list[Path]) -> str:

@@ -54,8 +54,8 @@ eval "$(vague context --shell --skill my-skill)"
 |-------|----------|-------|
 | `name` | Yes | Must match directory name. |
 | `version` | Yes | Semantic version (`1.0.0`). Bump on breaking changes. |
-| `description` | Yes | Shown in the AI tool's skill picker. Its last sentence, `Trigger: ...`, feeds the routing table. |
-| `category` | Yes | The README heading: `Entry point`, `Planning`, `Design`, `Execution`, `Reflection`, `Management` or `Interview prep`. |
+| `description` | Yes | Shown in the AI tool's skill picker. Claude Code reads it to pick the skill, so end it with `Trigger: ...`. |
+| `category` | Yes | The README heading: `Planning`, `Design`, `Execution`, `Reflection`, `Management` or `Interview prep`. |
 | `summary` | Yes | One line for the README skill map. |
 | `allowed-tools` | Yes | List only tools the skill actually uses. |
 | `benefits-from` | No | Array of skill names this one reads outputs from. |

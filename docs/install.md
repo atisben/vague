@@ -50,7 +50,6 @@ Each Claude profile's `CLAUDE.md` gets the same public block:
 ```
 <!-- vague:start -->
 vague/assets/claude/guidelines.md   ← shared guidelines, shipped with the package
-generated skill routing table       ← built from assets/skills/*/SKILL.md
 <!-- vague:end -->
 ```
 
